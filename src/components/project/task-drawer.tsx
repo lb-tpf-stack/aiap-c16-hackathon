@@ -131,6 +131,8 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
         return `added blocker "${d.title}"`
       case "dependency_removed":
         return `removed blocker "${d.title}"`
+      case "created_from_meeting":
+        return `approved this action from meeting "${d.meeting_title}" (NotesBuddy)`
       default:
         return a.kind.replace(/_/g, " ")
     }

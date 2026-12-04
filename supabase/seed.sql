@@ -153,6 +153,27 @@ begin
   values ('a0000000-0000-4000-8000-000000000010', proj, c1, priya,
           'Only on main right now. I will add release/* tonight IST.', now() - interval '2 hours');
 
+  -- ---------------------------------------------------------------------
+  -- NotesBuddy: one processed meeting with suggested actions awaiting review
+  -- ---------------------------------------------------------------------
+  insert into public.meetings (id, project_id, title, held_at, source, transcript, status, summary, decisions, created_by, processed_at)
+  values ('b0000000-0000-4000-8000-000000000001', proj, 'Weekly launch sync', now() - interval '1 day', 'paste',
+    E'Marcus: Morning all. Two things today: the beta submission and crash reporting.\n'
+    'Kenji: Screenshots for the large iPad size are still missing. I can finish them by Thursday.\n'
+    'Priya: Symbols upload works on main. I will add release branches to the CI job by Friday.\n'
+    'Marcus: Let''s agree we submit the beta only after the privacy labels are approved.\n'
+    'Priya: Agreed. Also someone should write a short runbook for reading crash reports.\n'
+    'Marcus: Lucas, could you draft the App Store release notes for the UK and US?\n'
+    'Lucas: Sure, I''ll have a first draft early next week.',
+    'ready',
+    'The team reviewed progress toward the beta submission and crash reporting. Store screenshots for the large iPad size are the last missing assets. Symbol upload works on main but not yet on release branches. The group agreed the beta will only be submitted once the privacy labels are approved.',
+    '["Submit the beta only after the privacy nutrition labels are approved."]'::jsonb,
+    marcus, now() - interval '1 day');
+  insert into public.meeting_actions (meeting_id, project_id, position, title, details, suggested_owner_name, suggested_owner_id, suggested_due_at, suggested_milestone_id, priority) values
+    ('b0000000-0000-4000-8000-000000000001', proj, 0, 'Add release branches to the symbols upload job', 'Symbols only upload from main today.', 'Priya Nair', priya, now() + interval '2 days', m3, 'high'),
+    ('b0000000-0000-4000-8000-000000000001', proj, 1, 'Write a runbook for reading crash reports', 'Short guide so anyone can triage a crash.', null, null, null, m3, 'medium'),
+    ('b0000000-0000-4000-8000-000000000001', proj, 2, 'Draft App Store release notes for UK and US', 'First draft early next week.', 'Lucas Silva', lucas, now() + interval '5 days', m1, 'medium');
+
   -- Seed notifications are marked as already emailed so the demo does not send old mail.
   update public.notifications set emailed_at = now() where emailed_at is null;
 

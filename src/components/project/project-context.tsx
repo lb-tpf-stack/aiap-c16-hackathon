@@ -25,6 +25,8 @@ export interface ProjectData {
   roles: ProjectRole[]
   objectives: Objective[]
   milestones: Milestone[]
+  /** Meeting actions waiting for review (only counted for people who can review). */
+  pendingReviews: number
 }
 
 interface Ctx extends ProjectData {
@@ -47,6 +49,8 @@ interface Ctx extends ProjectData {
   addDependency: (taskId: string, blockedBy: string) => Promise<boolean>
   removeDependency: (taskId: string, blockedBy: string) => Promise<boolean>
   refreshStructure: () => void
+  /** Re-reads tasks and blockers (for changes made outside this provider, e.g. approving a meeting action). */
+  reloadTasks: () => Promise<void>
 }
 
 const ProjectCtx = createContext<Ctx | null>(null)
@@ -117,7 +121,13 @@ export function ProjectProvider({ data, children }: { data: ProjectData; childre
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${data.me.id}` }, (payload: RealtimePostgresChangesPayload<{ kind: string; data: { title?: string } }>) => {
         setUnreadCount((c) => c + 1)
         const n = payload.new as { kind: string; data: { title?: string } }
-        toast.info(n.kind === "mention" ? `You were mentioned on "${n.data?.title ?? "a task"}"` : `You were assigned "${n.data?.title ?? "a task"}"`)
+        toast.info(
+          n.kind === "mention"
+            ? `You were mentioned on "${n.data?.title ?? "a task"}"`
+            : n.kind === "actions_to_review"
+              ? `Meeting actions to review: "${n.data?.title ?? "a meeting"}"`
+              : `You were assigned "${n.data?.title ?? "a task"}"`
+        )
       })
       .subscribe()
     return () => {
@@ -262,6 +272,7 @@ export function ProjectProvider({ data, children }: { data: ProjectData; childre
     addDependency,
     removeDependency,
     refreshStructure: () => router.refresh(),
+    reloadTasks: load,
   }
   return <ProjectCtx.Provider value={value}>{children}</ProjectCtx.Provider>
 }

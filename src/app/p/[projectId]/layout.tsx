@@ -18,6 +18,7 @@ const ALL_PERMISSIONS: Permission[] = [
   "manage_objectives",
   "manage_members",
   "manage_roles",
+  "review_actions",
 ]
 
 export default async function ProjectLayout({ children, params }: LayoutProps<"/p/[projectId]">) {
@@ -61,6 +62,10 @@ export default async function ProjectLayout({ children, params }: LayoutProps<"/
   const myRole = memberList.find((m) => m.id === user.id)?.role
   const permissions: Permission[] = isOrgOwner || myRole?.is_admin ? ALL_PERMISSIONS : ((myRole?.permissions ?? []) as Permission[])
 
+  const { count: pendingReviews } = permissions.includes("review_actions")
+    ? await supabase.from("meeting_actions").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "pending")
+    : { count: 0 }
+
   const data: ProjectData = {
     project: project as Project,
     me: me as Profile,
@@ -71,6 +76,7 @@ export default async function ProjectLayout({ children, params }: LayoutProps<"/
     roles: (roles as ProjectRole[]) ?? [],
     objectives: (objectives as Objective[]) ?? [],
     milestones: (milestones as Milestone[]) ?? [],
+    pendingReviews: pendingReviews ?? 0,
   }
 
   return (

@@ -15,6 +15,7 @@ const TITLES: Record<string, string> = {
   objectives: "Objectives & Alignment",
   blocked: "Blocked Items",
   notifications: "Notifications",
+  notes: "NotesBuddy",
   members: "Members & Roles",
 }
 

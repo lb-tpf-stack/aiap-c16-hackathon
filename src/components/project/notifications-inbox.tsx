@@ -1,6 +1,6 @@
 "use client"
 
-import { AtSignIcon, CheckCheckIcon, UserCheckIcon } from "lucide-react"
+import { AtSignIcon, CheckCheckIcon, NotebookPenIcon, UserCheckIcon } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -54,7 +54,7 @@ export function NotificationsInbox() {
   return (
     <div className="grid max-w-3xl gap-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{unread.length} unread · mentions and assignments from every project you are on</p>
+        <p className="text-sm text-muted-foreground">{unread.length} unread · mentions, assignments and meeting actions to review</p>
         <Button variant="outline" size="sm" disabled={!unread.length} onClick={() => void markRead(unread.map((n) => n.id))}>
           <CheckCheckIcon /> Mark all read
         </Button>
@@ -75,7 +75,20 @@ export function NotificationsInbox() {
                 <CardContent className="flex items-start gap-3 px-4">
                   <UserAvatar name={actorName} className="size-8" />
                   <div className="grid flex-1 gap-0.5 text-sm">
-                    <p>
+                    {n.kind === "actions_to_review" ? (
+                      <p>
+                        <NotebookPenIcon className="mr-1 inline size-3.5 text-primary" />
+                        <span className="font-medium">{actorName}</span> shared meeting notes with actions to review:{" "}
+                        <Link
+                          href={`/p/${n.project_id}/notes?meeting=${n.data?.meeting_id ?? ""}`}
+                          className="font-medium text-primary hover:underline"
+                          onClick={() => !n.read_at && void markRead([n.id])}
+                        >
+                          {n.data?.title ?? "a meeting"}
+                        </Link>
+                      </p>
+                    ) : (
+                      <p>
                       {n.kind === "mention" ? <AtSignIcon className="mr-1 inline size-3.5 text-primary" /> : <UserCheckIcon className="mr-1 inline size-3.5 text-primary" />}
                       <span className="font-medium">{actorName}</span> {n.kind === "mention" ? "mentioned you on" : "assigned you"}{" "}
                       <Link
@@ -86,6 +99,7 @@ export function NotificationsInbox() {
                         {n.data?.title ?? "a task"}
                       </Link>
                     </p>
+                    )}
                     {n.data?.excerpt && <p className="text-muted-foreground">&ldquo;{n.data.excerpt}&rdquo;</p>}
                     <span className="text-xs text-muted-foreground" title={formatInZone(n.created_at, viewerTz, { withZone: true })}>
                       {relativeFromNow(n.created_at)}
