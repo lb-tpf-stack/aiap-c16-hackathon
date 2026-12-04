@@ -4,7 +4,7 @@ Decisions Ankur has made about Proddle, newest first. Times are UTC. "Built" say
 
 | Date and time | Decision | Built |
 | --- | --- | --- |
-| 4 Dec 2026, ~18:20 | (Built this way in PR #4; Ankur to confirm, as whether the PM approves each action was still an open question.) NotesBuddy drops the approval step: actions become tasks straight away and are allocated automatically (named person, then least-busy member of the needed role, then Project Manager + Reallocate). | PR #4 |
+| 4 Dec 2026, 18:08 | NotesBuddy drops the approval step ("straight to the team"): actions become tasks straight away and are allocated automatically (named person, then least-busy member of the needed role, then Project Manager + Reallocate). | PR #4 |
 | 4 Dec 2026, 18:02 | Projects are created by the Project Owner, who is the Project Manager (the Organisation Owner can also create them). | PR #4 |
 | 4 Dec 2026, 18:02 | Team roles can unassign themselves from a task and progress their own task through to Done. Only the Project Manager can reassign tasks. | PR #4 |
 | 4 Dec 2026, 18:02 | NotesBuddy first tries to balance work equally between people with the same role. If in doubt, it assigns to the Project Manager with the Reallocate tag. | PR #4 |
