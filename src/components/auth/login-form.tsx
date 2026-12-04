@@ -13,12 +13,26 @@ import { getSupabaseBrowser } from "@/lib/supabase/client"
 
 type Mode = "signin" | "signup" | "magic"
 
+/**
+ * Open sign-up and magic links are switched off for now: those tabs show greyed out and cannot be clicked.
+ * Set NEXT_PUBLIC_OPEN_SIGNUP=true (and redeploy) to turn them back on.
+ * People who follow an invitation link can still create an account, so invites keep working.
+ */
+const OPEN_SIGNUP = process.env.NEXT_PUBLIC_OPEN_SIGNUP === "true"
+
 export function LoginForm() {
   const router = useRouter()
   const params = useSearchParams()
   const next = params.get("next") && params.get("next")!.startsWith("/") ? params.get("next")! : "/app"
   const presetEmail = params.get("email") ?? ""
-  const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "signin")
+  // An invitation link sends people here with mode=signup and next=/invite/<token>.
+  const fromInvite = next.startsWith("/invite/")
+  const signupAllowed = OPEN_SIGNUP || fromInvite
+  const magicAllowed = OPEN_SIGNUP
+  const requested = params.get("mode") as Mode | null
+  const initialMode: Mode =
+    requested === "signup" && signupAllowed ? "signup" : requested === "magic" && magicAllowed ? "magic" : "signin"
+  const [mode, setMode] = useState<Mode>(initialMode)
   const [email, setEmail] = useState(presetEmail)
   const [password, setPassword] = useState("")
   const [name, setName] = useState("")
@@ -44,7 +58,9 @@ export function LoginForm() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: callback(), data: { display_name: name || undefined } },
+          // invite_next lets the app send an invited person back to their invitation after they confirm
+          // their email, instead of asking them to create an organisation.
+          options: { emailRedirectTo: callback(), data: { display_name: name || undefined, invite_next: fromInvite ? next : undefined } },
         })
         if (error) throw error
         if (data.session) {
@@ -78,8 +94,12 @@ export function LoginForm() {
         <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
           <TabsList className="mb-4 w-full">
             <TabsTrigger value="signin">Sign in</TabsTrigger>
-            <TabsTrigger value="signup">Sign up</TabsTrigger>
-            <TabsTrigger value="magic">Magic link</TabsTrigger>
+            <TabsTrigger value="signup" disabled={!signupAllowed}>
+              Sign up
+            </TabsTrigger>
+            <TabsTrigger value="magic" disabled={!magicAllowed}>
+              Magic link
+            </TabsTrigger>
           </TabsList>
           <form onSubmit={submit} className="grid gap-4">
             <TabsContent value="signup" className="grid gap-2">
@@ -103,6 +123,9 @@ export function LoginForm() {
                   autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 />
               </div>
+            )}
+            {!signupAllowed && mode === "signin" && (
+              <p className="text-xs text-muted-foreground">New accounts are by invitation only for now. Open the invite link from your email to join.</p>
             )}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {info && <p role="status" className="text-sm text-muted-foreground">{info}</p>}
