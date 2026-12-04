@@ -32,6 +32,7 @@ export type Permission =
   | "manage_objectives"
   | "manage_members"
   | "manage_roles"
+  | "review_actions"
 
 export interface Profile {
   id: string
@@ -131,7 +132,7 @@ export interface Notification {
   comment_id: string | null
   actor_id: string | null
   kind: "mention" | "assigned" | string
-  data: { title?: string; excerpt?: string }
+  data: { title?: string; excerpt?: string; meeting_id?: string; count?: number }
   read_at: string | null
   created_at: string
 }
@@ -145,4 +146,41 @@ export interface Invitation {
   expires_at: string
   accepted_at: string | null
   revoked_at: string | null
+}
+
+export type MeetingSource = "paste" | "txt" | "vtt"
+
+export interface Meeting {
+  id: string
+  project_id: string
+  title: string
+  held_at: string
+  source: MeetingSource
+  transcript: string
+  status: "processing" | "ready" | "failed"
+  summary: string | null
+  decisions: string[]
+  error: string | null
+  created_by: string | null
+  created_at: string
+  processed_at: string | null
+}
+
+export interface MeetingAction {
+  id: string
+  meeting_id: string
+  project_id: string
+  position: number
+  title: string
+  details: string | null
+  suggested_owner_name: string | null
+  suggested_owner_id: string | null
+  suggested_due_at: string | null
+  suggested_milestone_id: string | null
+  priority: TaskPriority
+  status: "pending" | "approved" | "rejected"
+  reviewed_by: string | null
+  reviewed_at: string | null
+  task_id: string | null
+  created_at: string
 }

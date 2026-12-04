@@ -20,7 +20,18 @@ export default defineConfig({
     timezoneId: "Europe/London",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // NotesBuddy talks to a local fake of the Anthropic API (tests/fake-anthropic.mjs).
+  // When reusing a server you started yourself, start it with the same two variables.
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: "npm start", url: "http://localhost:3000/login", reuseExistingServer: true, timeout: 120_000 },
+    : [
+        { command: "node tests/fake-anthropic.mjs", url: "http://127.0.0.1:4010/", reuseExistingServer: true, timeout: 30_000 },
+        {
+          command: "npm start",
+          url: "http://localhost:3000/login",
+          reuseExistingServer: true,
+          timeout: 120_000,
+          env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:4010", ANTHROPIC_API_KEY: "test-key" },
+        },
+      ],
 })

@@ -31,6 +31,7 @@ export const PERMISSION_LABELS: { key: Permission; label: string }[] = [
   { key: "manage_objectives", label: "Manage objectives and milestones" },
   { key: "manage_members", label: "Invite and manage members" },
   { key: "manage_roles", label: "Create and edit roles" },
+  { key: "review_actions", label: "Review meeting actions" },
 ]
 
 export function MembersView() {

@@ -1,6 +1,6 @@
 "use client"
 
-import { BellIcon, BellRingIcon, Building2Icon, CircleAlertIcon, LayoutDashboardIcon, ListChecksIcon, ListTodoIcon, TargetIcon, UsersIcon } from "lucide-react"
+import { NotebookPenIcon, BellIcon, BellRingIcon, Building2Icon, CircleAlertIcon, LayoutDashboardIcon, ListChecksIcon, ListTodoIcon, TargetIcon, UsersIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sidebar"
 
 export function AppSidebar({ projects, ...props }: React.ComponentProps<typeof Sidebar> & { projects: { id: string; name: string }[] }) {
-  const { project, unreadCount, me, orgName, isOrgOwner, isBlocked, tasks } = useProject()
+  const { project, unreadCount, me, orgName, isOrgOwner, isBlocked, tasks, pendingReviews } = useProject()
   const router = useRouter()
   const base = `/p/${project.id}`
   const blockedCount = tasks.filter(isBlocked).length
@@ -32,6 +32,7 @@ export function AppSidebar({ projects, ...props }: React.ComponentProps<typeof S
     { title: "My Tasks", url: `${base}/my-tasks`, icon: <ListTodoIcon /> },
     { title: "All Tasks", url: `${base}/tasks`, icon: <ListChecksIcon /> },
     { title: "Objectives & Alignment", url: `${base}/objectives`, icon: <TargetIcon /> },
+    { title: "NotesBuddy", url: `${base}/notes`, icon: <NotebookPenIcon />, badge: pendingReviews || undefined },
     { title: "Blocked Items", url: `${base}/blocked`, icon: <CircleAlertIcon />, badge: blockedCount || undefined },
     { title: "Notifications", url: `${base}/notifications`, icon: <BellIcon />, badge: unreadCount || undefined },
     { title: "Members & Roles", url: `${base}/members`, icon: <UsersIcon /> },

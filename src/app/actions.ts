@@ -80,9 +80,14 @@ export async function deliverPendingEmails(): Promise<{ sent: number; skipped?: 
     const who = actor?.display_name || actor?.email || "A teammate"
     const title = (n.data as { title?: string })?.title ?? "a task"
     const excerpt = (n.data as { excerpt?: string })?.excerpt
-    const url = `${siteUrl()}/p/${n.project_id}/tasks?task=${n.task_id}`
+    const url =
+      n.kind === "actions_to_review"
+        ? `${siteUrl()}/p/${n.project_id}/notes?meeting=${(n.data as { meeting_id?: string })?.meeting_id ?? ""}`
+        : `${siteUrl()}/p/${n.project_id}/tasks?task=${n.task_id}`
     const res = await sendEmail(
-      n.kind === "mention"
+      n.kind === "actions_to_review"
+        ? { to: to.email, subject: `Meeting actions to review: "${title}"`, heading: "Actions waiting for your review", body: excerpt ?? `Suggested actions from "${title}" need your review.`, ctaLabel: "Review actions", ctaUrl: url }
+        : n.kind === "mention"
         ? { to: to.email, subject: `${who} mentioned you on "${title}"`, heading: `${who} mentioned you`, body: excerpt ? `"${excerpt}"` : `On "${title}".`, ctaLabel: "Open task", ctaUrl: url }
         : { to: to.email, subject: `${who} assigned you "${title}"`, heading: "You have a new task", body: `${who} made you the owner of "${title}".`, ctaLabel: "Open task", ctaUrl: url }
     )
