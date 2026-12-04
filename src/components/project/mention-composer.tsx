@@ -1,7 +1,7 @@
 "use client"
 
 import { Loader2Icon, SendIcon } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { useProject } from "@/components/project/project-context"
 import { UserAvatar } from "@/components/project/user-avatar"
@@ -29,6 +29,16 @@ export function MentionComposer({
   const [highlight, setHighlight] = useState(0)
   const [busy, setBusy] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const [pendingCaret, setPendingCaret] = useState<number | null>(null)
+
+  // Place the caret right after an inserted mention, in the same commit as the text change,
+  // so fast typing continues after the name.
+  useLayoutEffect(() => {
+    if (pendingCaret === null || !ref.current) return
+    ref.current.focus()
+    ref.current.setSelectionRange(pendingCaret, pendingCaret)
+    setPendingCaret(null)
+  }, [pendingCaret])
 
   const people = members.filter((m) => m.role || m.isOrgOwner)
   const suggestions = useMemo(() => {
@@ -58,10 +68,7 @@ export function MentionComposer({
     setBody(next)
     setMentioned((prev) => new Map(prev).set(person.id, name))
     setQuery(null)
-    requestAnimationFrame(() => {
-      el.focus()
-      el.setSelectionRange(before.length, before.length)
-    })
+    setPendingCaret(before.length)
   }
 
   async function submit() {

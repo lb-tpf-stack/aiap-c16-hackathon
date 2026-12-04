@@ -28,7 +28,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
   const task = tasks.find((t) => t.id === taskId) ?? null
   return (
     <Sheet open={Boolean(taskId)} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl" data-testid="task-drawer">
+      <SheetContent side="right" className="w-full gap-0 overflow-x-hidden overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl" data-testid="task-drawer">
         {task ? (
           <TaskDetail key={task.id} task={task} onClose={onClose} />
         ) : (
@@ -137,7 +137,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       <SheetHeader className="gap-2 border-b p-4 pr-12">
         <SheetDescription className="flex flex-wrap items-center gap-2">
           <StatusBadge status={task.status} /> <BlockedFlag task={task} />
@@ -164,7 +164,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
           </div>
         )}
 
-        <div className="grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2 text-sm">
+        <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
           <Label>Status</Label>
           <StatusSelect task={task} size="default" />
           <Label>Owner</Label>
