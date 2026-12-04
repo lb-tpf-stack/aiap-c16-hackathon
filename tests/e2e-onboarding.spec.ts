@@ -115,21 +115,21 @@ test("organisation owner → Project Admin → employee, end to end", async ({ b
 })
 
 test("an invitation cannot be accepted by a different email address", async ({ browser }) => {
-  // Uses the seeded pending invitation for nadia@nudge.test; Kenji is signed in instead.
+  // Uses the seeded pending invitation for nadia@proddle.test; Kenji is signed in instead.
   const ctx = await browser.newContext()
   const page = await ctx.newPage()
   await page.goto("/login")
-  await page.getByLabel("Work email").fill("kenji@nudge.test")
-  await page.getByLabel("Password").fill("NudgeDemo2026!")
+  await page.getByLabel("Work email").fill("kenji@proddle.test")
+  await page.getByLabel("Password").fill("ProddleDemo2026!")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(page).not.toHaveURL(/\/login/)
   const { createClient } = await import("@supabase/supabase-js")
   const { SUPABASE_URL, ANON_KEY } = await import("./helpers")
   const marcus = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } })
-  await marcus.auth.signInWithPassword({ email: "marcus@nudge.test", password: "NudgeDemo2026!" })
-  const { data } = await marcus.from("invitations").select("token").eq("email", "nadia@nudge.test").single()
+  await marcus.auth.signInWithPassword({ email: "marcus@proddle.test", password: "ProddleDemo2026!" })
+  const { data } = await marcus.from("invitations").select("token").eq("email", "nadia@proddle.test").single()
   await page.goto(`/invite/${data!.token}`)
-  await expect(page.getByText("this invitation is for nadia@nudge.test")).toBeVisible()
+  await expect(page.getByText("this invitation is for nadia@proddle.test")).toBeVisible()
   await expect(page.getByRole("button", { name: "Accept invitation" })).toHaveCount(0)
   await ctx.close()
 })

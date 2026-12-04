@@ -45,7 +45,7 @@ export function AppSidebar({ projects, ...props }: React.ComponentProps<typeof S
           <SidebarMenuItem>
             <SidebarMenuButton className="data-[slot=sidebar-menu-button]:p-1.5!" render={<Link href={base} />}>
               <BellRingIcon className="size-5! text-primary" />
-              <span className="text-base font-semibold">Nudge</span>
+              <span className="text-base font-semibold">Proddle</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

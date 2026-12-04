@@ -103,7 +103,7 @@ test.describe("roles and permissions", () => {
     const priya = await clientAs("priya")
     const { data: project } = await priya.from("projects").select("id").eq("name", "Atlas Launch").single()
     const { data: admin } = await priya.from("project_roles").select("id").eq("project_id", project!.id).eq("name", "Project Admin").single()
-    const { error } = await priya.rpc("create_invitation", { p_project: project!.id, p_email: "someone@nudge.test", p_role: admin!.id })
+    const { error } = await priya.rpc("create_invitation", { p_project: project!.id, p_email: "someone@proddle.test", p_role: admin!.id })
     expect(error?.message).toContain("Only the organisation owner or a Project Admin")
   })
 })

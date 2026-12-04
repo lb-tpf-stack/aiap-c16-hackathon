@@ -71,7 +71,7 @@ export function LoginForm() {
         <div className="mx-auto mb-2 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <BellRingIcon className="size-5" />
         </div>
-        <CardTitle className="text-2xl">Nudge</CardTitle>
+        <CardTitle className="text-2xl">Proddle</CardTitle>
         <CardDescription>Clear owners, honest deadlines, across every time zone.</CardDescription>
       </CardHeader>
       <CardContent>

@@ -25,7 +25,7 @@ export default async function SettingsPage() {
         <CardContent className="grid gap-4">
           <ProfileForm userId={user.id} initialName={profile?.display_name ?? ""} initialTimezone={profile?.timezone ?? null} />
           <Link href="/app" className="text-center text-sm text-primary underline-offset-4 hover:underline">
-            Back to Nudge
+            Back to Proddle
           </Link>
         </CardContent>
       </Card>
