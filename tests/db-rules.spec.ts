@@ -26,7 +26,7 @@ test.describe("tenant isolation", () => {
   test("a person can belong to only one organisation", async () => {
     const marcus = await clientAs("marcus")
     const { data: project } = await marcus.from("projects").select("id").eq("name", "Atlas Launch").single()
-    const { data: role } = await marcus.from("project_roles").select("id").eq("project_id", project!.id).eq("name", "Viewer").single()
+    const { data: role } = await marcus.from("project_roles").select("id").eq("project_id", project!.id).eq("name", "QA/Tester").single()
     const { error } = await marcus.rpc("create_invitation", { p_project: project!.id, p_email: "zoe@northwind.test", p_role: role!.id })
     expect(error?.message).toContain("already belongs to another organisation")
   })
@@ -69,21 +69,82 @@ test.describe("ownership and blockers", () => {
 })
 
 test.describe("roles and permissions", () => {
-  test("a Viewer cannot create tasks", async () => {
-    const lucas = await clientAs("lucas")
-    const { data: ms } = await lucas.from("milestones").select("id, project_id").limit(1).single()
-    const { error } = await lucas.from("tasks").insert({ title: "Viewer task", milestone_id: ms!.id, project_id: ms!.project_id })
+  test("the organisation owner is a Viewer and cannot create tasks", async () => {
+    const amelia = await clientAs("amelia")
+    const { data: ms } = await amelia.from("milestones").select("id, project_id").limit(1).single()
+    const { error } = await amelia.from("tasks").insert({ title: "Viewer task", milestone_id: ms!.id, project_id: ms!.project_id })
     expect(error).not.toBeNull()
   })
 
-  test("a Contributor cannot reassign someone else's task", async () => {
+  test("the organisation owner sees every project; team members see only their own", async () => {
+    const amelia = await clientAs("amelia")
+    const { data: all } = await amelia.from("projects").select("name").order("name")
+    expect(all?.map((p) => p.name)).toEqual(["Atlas Launch", "Pulse Analytics"])
+    const kenji = await clientAs("kenji")
+    const { data: mine } = await kenji.from("projects").select("name")
+    expect(mine?.map((p) => p.name)).toEqual(["Atlas Launch"])
+  })
+
+  test("any team role can create a task", async () => {
+    const lucas = await clientAs("lucas") // AI & Frontend Developer
+    const me = (await lucas.auth.getUser()).data.user!.id
+    const { data: ms } = await lucas.from("milestones").select("id, project_id").limit(1).single()
+    const { data, error } = await lucas.from("tasks").insert({ title: `Frontend task ${Date.now()}`, milestone_id: ms!.id, project_id: ms!.project_id, owner_id: me }).select("id").single()
+    expect(error).toBeNull()
+    await lucas.from("tasks").delete().eq("id", data!.id)
+  })
+
+  test("a team member can unassign themselves, which sends the task back to Backlog", async () => {
+    const marcus = await clientAs("marcus")
+    const kenji = await clientAs("kenji")
+    const kenjiId = (await kenji.auth.getUser()).data.user!.id
+    const { data: ms } = await marcus.from("milestones").select("id, project_id").eq("title", "Crash reporting in place").single()
+    const { data: task } = await marcus
+      .from("tasks")
+      .insert({ title: `Unassign me ${Date.now()}`, milestone_id: ms!.id, project_id: ms!.project_id, owner_id: kenjiId, status: "in_progress" })
+      .select("id")
+      .single()
+    const { error } = await kenji.from("tasks").update({ owner_id: null }).eq("id", task!.id)
+    expect(error).toBeNull()
+    const { data: after } = await marcus.from("tasks").select("owner_id, status").eq("id", task!.id).single()
+    expect(after).toEqual({ owner_id: null, status: "backlog" })
+    await marcus.from("tasks").delete().eq("id", task!.id)
+  })
+
+  test("only the Project Manager can clear the Reallocate tag, and reassigning clears it", async () => {
+    const marcus = await clientAs("marcus")
+    const kenji = await clientAs("kenji")
+    // The seeded meeting's runbook action had no clear role, so it went to Marcus tagged Reallocate.
+    const { data: flagged } = await marcus.from("tasks").select("id, owner_id").eq("needs_reallocation", true).eq("title", "Write a runbook for reading crash reports").single()
+    expect(flagged!.owner_id).toBe("22222222-2222-4222-8222-222222222222")
+    const denied = await kenji.from("tasks").update({ needs_reallocation: false }).eq("id", flagged!.id).select()
+    expect(denied.error !== null || (denied.data ?? []).length === 0).toBe(true)
+    const { error } = await marcus.from("tasks").update({ owner_id: "33333333-3333-4333-8333-333333333333" }).eq("id", flagged!.id)
+    expect(error).toBeNull()
+    const { data: after } = await marcus.from("tasks").select("needs_reallocation").eq("id", flagged!.id).single()
+    expect(after!.needs_reallocation).toBe(false)
+    // Put it back for the other specs.
+    await marcus.from("tasks").update({ owner_id: "22222222-2222-4222-8222-222222222222", needs_reallocation: true }).eq("id", flagged!.id)
+  })
+
+  test("only the organisation owner can delete the organisation, and only with its exact name", async () => {
+    const marcus = await clientAs("marcus")
+    const { data: project } = await marcus.from("projects").select("org_id").eq("name", "Atlas Launch").single()
+    const notOwner = await marcus.rpc("delete_organization", { p_org: project!.org_id, p_confirm_name: "Lumen Labs" })
+    expect(notOwner.error).not.toBeNull()
+    const amelia = await clientAs("amelia")
+    const wrongName = await amelia.rpc("delete_organization", { p_org: project!.org_id, p_confirm_name: "Lumen" })
+    expect(wrongName.error).not.toBeNull()
+  })
+
+  test("a Backend Developer cannot reassign someone else's task", async () => {
     const kenji = await clientAs("kenji")
     const { data, error } = await kenji.from("tasks").update({ owner_id: "44444444-4444-4444-8444-444444444444" }).eq("id", T.privacyLabels).select()
     // Either RLS hides the row (no update) or the trigger rejects it.
     expect(error !== null || (data ?? []).length === 0).toBe(true)
   })
 
-  test("a Project Admin can create a custom role; a Contributor cannot", async () => {
+  test("a Project Manager can create a custom role; a Backend Developer cannot", async () => {
     const marcus = await clientAs("marcus")
     const { data: project } = await marcus.from("projects").select("id").eq("name", "Atlas Launch").single()
     const ok = await marcus.from("project_roles").insert({ project_id: project!.id, name: `Designer ${Date.now()}`, permissions: ["view", "comment", "create_tasks"] })
@@ -93,18 +154,26 @@ test.describe("roles and permissions", () => {
     expect(denied.error).not.toBeNull()
   })
 
-  test("the locked Project Admin role cannot be edited", async () => {
+  test("the locked Project Manager and Viewer roles cannot be edited", async () => {
     const marcus = await clientAs("marcus")
-    const { data } = await marcus.from("project_roles").update({ name: "Renamed" }).eq("name", "Project Admin").select()
+    const { data } = await marcus.from("project_roles").update({ name: "Renamed" }).in("name", ["Project Manager", "Viewer"]).select()
     expect(data ?? []).toHaveLength(0)
   })
 
-  test("only the org owner or a Project Admin can invite a Project Admin", async () => {
+  test("nobody can be invited as Viewer; that role is kept for the organisation owner", async () => {
+    const marcus = await clientAs("marcus")
+    const { data: project } = await marcus.from("projects").select("id").eq("name", "Atlas Launch").single()
+    const { data: viewer } = await marcus.from("project_roles").select("id").eq("project_id", project!.id).eq("name", "Viewer").single()
+    const { error } = await marcus.rpc("create_invitation", { p_project: project!.id, p_email: "someone.else@proddle.test", p_role: viewer!.id })
+    expect(error).not.toBeNull()
+  })
+
+  test("only the org owner or a Project Manager can invite a Project Manager", async () => {
     const priya = await clientAs("priya")
     const { data: project } = await priya.from("projects").select("id").eq("name", "Atlas Launch").single()
-    const { data: admin } = await priya.from("project_roles").select("id").eq("project_id", project!.id).eq("name", "Project Admin").single()
+    const { data: admin } = await priya.from("project_roles").select("id").eq("project_id", project!.id).eq("name", "Project Manager").single()
     const { error } = await priya.rpc("create_invitation", { p_project: project!.id, p_email: "someone@proddle.test", p_role: admin!.id })
-    expect(error?.message).toContain("Only the organisation owner or a Project Admin")
+    expect(error?.message).toContain("Only the organisation owner or a Project Manager")
   })
 })
 

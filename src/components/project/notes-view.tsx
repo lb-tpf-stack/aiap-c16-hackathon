@@ -1,28 +1,27 @@
 "use client"
 
-import { CheckIcon, FileTextIcon, Loader2Icon, NotebookPenIcon, RotateCwIcon, UploadIcon, XIcon } from "lucide-react"
+import { FileTextIcon, Loader2Icon, NotebookPenIcon, RotateCwIcon, UploadIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { createMeetingNotes, processMeeting } from "@/app/p/[projectId]/notes/actions"
-import { PriorityBadge } from "@/components/project/badges"
-import { friendlyError, useProject } from "@/components/project/project-context"
+import { PriorityBadge, ReallocateBadge } from "@/components/project/badges"
+import { useProject } from "@/components/project/project-context"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { MAX_TRANSCRIPT_CHARS, normaliseText, vttToText } from "@/lib/notesbuddy/transcript"
 import { getSupabaseBrowser } from "@/lib/supabase/client"
-import { formatInZone, utcIsoToZonedLocal, zonedLocalToUtcIso } from "@/lib/time"
-import { PRIORITIES, type Meeting, type MeetingAction, type MeetingSource, type TaskPriority } from "@/lib/types"
+import { formatInZone, zonedLocalToUtcIso } from "@/lib/time"
+import type { Meeting, MeetingAction, MeetingSource } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 type MeetingRow = Omit<Meeting, "transcript">
@@ -65,9 +64,9 @@ export function NotesView() {
     }
   }, [supabase, project.id, load])
 
-  const pendingByMeeting = useMemo(() => {
+  const tasksByMeeting = useMemo(() => {
     const map = new Map<string, number>()
-    for (const a of actions) if (a.status === "pending") map.set(a.meeting_id, (map.get(a.meeting_id) ?? 0) + 1)
+    for (const a of actions) if (a.task_id) map.set(a.meeting_id, (map.get(a.meeting_id) ?? 0) + 1)
     return map
   }, [actions])
 
@@ -82,7 +81,7 @@ export function NotesView() {
             <NotebookPenIcon className="size-5 text-primary" /> NotesBuddy
           </h2>
           <p className="text-sm text-muted-foreground">
-            Paste or upload a meeting transcript. NotesBuddy writes the summary, decisions and suggested actions. A Project Admin approves each action before it becomes a task.
+            Paste or upload a meeting transcript. NotesBuddy writes the summary and decisions, and turns each action into a task for the right person by role. When it is unsure, the Project Manager gets the task tagged Reallocate.
           </p>
         </div>
         {can("create_tasks") && (
@@ -104,7 +103,7 @@ export function NotesView() {
         <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <nav aria-label="Meetings" className="grid content-start gap-2">
             {meetings.map((m) => {
-              const pending = pendingByMeeting.get(m.id) ?? 0
+              const created = tasksByMeeting.get(m.id) ?? 0
               return (
                 <button
                   key={m.id}
@@ -120,7 +119,7 @@ export function NotesView() {
                   <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     {formatInZone(m.held_at, viewerTz)}
                     <MeetingStatus status={m.status} />
-                    {pending > 0 && <Badge variant="secondary">{pending} to review</Badge>}
+                    {created > 0 && <Badge variant="secondary">{created} task{created === 1 ? "" : "s"}</Badge>}
                   </span>
                 </button>
               )
@@ -160,13 +159,13 @@ function MeetingStatus({ status }: { status: Meeting["status"] }) {
 }
 
 function MeetingDetail({ meeting, actions, onChange }: { meeting: MeetingRow; actions: MeetingAction[]; onChange: () => void }) {
-  const { me, viewerTz, can, memberById } = useProject()
+  const { me, viewerTz, memberById, reloadTasks } = useProject()
   const supabase = getSupabaseBrowser()
   const [retrying, setRetrying] = useState(false)
   const [transcript, setTranscript] = useState<string | null>(null)
   const author = meeting.created_by ? memberById(meeting.created_by) : undefined
-  const reviewer = can("review_actions")
-  const pending = actions.filter((a) => a.status === "pending").length
+  const allocated = actions.filter((a) => a.status === "allocated" || a.status === "approved").length
+  const reallocate = actions.filter((a) => a.allocation === "reallocate").length
 
   async function showTranscript() {
     const { data } = await supabase.from("meetings").select("transcript").eq("id", meeting.id).single()
@@ -177,9 +176,10 @@ function MeetingDetail({ meeting, actions, onChange }: { meeting: MeetingRow; ac
     setRetrying(true)
     const res = await processMeeting(meeting.id)
     setRetrying(false)
-    if (res.ok) toast.success(`NotesBuddy found ${res.actions ?? 0} action(s)`)
+    if (res.ok) toast.success(`NotesBuddy created ${res.actions ?? 0} task(s) for the team`)
     else toast.error(res.error ?? "Could not process the meeting")
     onChange()
+    await reloadTasks()
   }
 
   return (
@@ -245,18 +245,16 @@ function MeetingDetail({ meeting, actions, onChange }: { meeting: MeetingRow; ac
       {meeting.status === "ready" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Suggested actions</CardTitle>
+            <CardTitle className="text-base">Actions</CardTitle>
             <CardDescription>
               {actions.length === 0
                 ? "NotesBuddy found no follow-up actions."
-                : reviewer
-                  ? `${pending} waiting for your review. Approved actions become Backlog tasks so the team can assign or take them.`
-                  : `${pending} waiting for a Project Admin to review.`}
+                : `${allocated} of ${actions.length} became tasks for the team.${reallocate ? ` ${reallocate} went to the Project Manager to reallocate.` : ""}`}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             {actions.map((a) => (
-              <ActionRow key={a.id} action={a} canReview={reviewer} onChange={onChange} />
+              <ActionRow key={a.id} action={a} />
             ))}
           </CardContent>
         </Card>
@@ -265,129 +263,58 @@ function MeetingDetail({ meeting, actions, onChange }: { meeting: MeetingRow; ac
   )
 }
 
-function ActionRow({ action, canReview, onChange }: { action: MeetingAction; canReview: boolean; onChange: () => void }) {
-  const { project, objectives, milestones, viewerTz, memberById, reloadTasks } = useProject()
-  const supabase = getSupabaseBrowser()
-  const router = useRouter()
-  const [title, setTitle] = useState(action.title)
-  const [milestoneId, setMilestoneId] = useState(action.suggested_milestone_id ?? "")
-  const [priority, setPriority] = useState<TaskPriority>(action.priority)
-  const [due, setDue] = useState(action.suggested_due_at ? utcIsoToZonedLocal(action.suggested_due_at, viewerTz) : "")
-  const [busy, setBusy] = useState<"approve" | "reject" | null>(null)
-  const owner = action.suggested_owner_id ? memberById(action.suggested_owner_id) : undefined
-  const reviewerPerson = action.reviewed_by ? memberById(action.reviewed_by) : undefined
-  const id = action.id.slice(0, 8)
-
-  async function review(approve: boolean) {
-    if (approve && !milestoneId) return toast.error("Choose a milestone before approving.")
-    setBusy(approve ? "approve" : "reject")
-    const { error } = await supabase.rpc("review_meeting_action", {
-      p_action: action.id,
-      p_approve: approve,
-      p_title: approve ? title : null,
-      p_milestone: approve ? milestoneId : null,
-      p_priority: approve ? priority : null,
-      p_due_at: approve && due ? zonedLocalToUtcIso(due, viewerTz) : null,
-    })
-    setBusy(null)
-    if (error) return toast.error(friendlyError(error.message))
-    toast.success(approve ? "Approved: added to the Backlog" : "Action rejected")
-    onChange()
-    if (approve) await reloadTasks()
-    router.refresh() // updates the sidebar's review count
-  }
-
-  const suggestion = (
-    <p className="text-xs text-muted-foreground">
-      Suggested owner:{" "}
-      {action.suggested_owner_name ? (
-        <>
-          {action.suggested_owner_name}
-          {!owner && " (not on this project)"}
-        </>
-      ) : (
-        "none"
-      )}
-      {action.details ? ` · ${action.details}` : ""}
-    </p>
-  )
-
-  if (action.status !== "pending" || !canReview) {
-    const ms = milestones.find((m) => m.id === action.suggested_milestone_id)
-    return (
-      <div className="grid gap-1 rounded-lg border p-3 text-sm" data-testid="meeting-action" data-status={action.status}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{action.title}</span>
-          <PriorityBadge priority={action.priority} />
-          {action.status === "approved" && <Badge>Approved</Badge>}
-          {action.status === "rejected" && <Badge variant="outline">Rejected</Badge>}
-          {action.status === "pending" && <Badge variant="secondary">Waiting for review</Badge>}
-        </div>
-        {suggestion}
-        <p className="text-xs text-muted-foreground">
-          {ms ? `Milestone: ${ms.title}` : "No milestone yet"}
-          {action.suggested_due_at ? ` · Due ${formatInZone(action.suggested_due_at, viewerTz)}` : ""}
-          {reviewerPerson && action.reviewed_at
-            ? ` · ${action.status === "approved" ? "Approved" : "Rejected"} by ${reviewerPerson.display_name || reviewerPerson.email}`
-            : ""}
-        </p>
-        {action.task_id && (
-          <Link href={`/p/${project.id}/tasks?task=${action.task_id}`} className="text-xs font-medium text-primary hover:underline">
-            Open task
-          </Link>
-        )}
-      </div>
-    )
-  }
+function ActionRow({ action }: { action: MeetingAction }) {
+  const { project, milestones, viewerTz, memberById } = useProject()
+  const assignee = action.assigned_to ? memberById(action.assigned_to) : undefined
+  const assigneeName = assignee ? assignee.display_name || assignee.email : null
+  const ms = milestones.find((m) => m.id === action.suggested_milestone_id)
+  const how =
+    action.allocation === "named"
+      ? "named in the meeting"
+      : action.allocation === "role"
+        ? `${action.needed_role ?? "role"} with the fewest open tasks`
+        : action.allocation === "reallocate"
+          ? action.needed_role
+            ? `no one available for ${action.needed_role}`
+            : "no clear role"
+          : null
 
   return (
-    <div className="grid gap-3 rounded-lg border p-3 text-sm" data-testid="meeting-action" data-status="pending">
-      <div className="grid gap-1.5">
-        <Label htmlFor={`ma_title_${id}`}>Action</Label>
-        <Input id={`ma_title_${id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
-        {suggestion}
+    <div className="grid gap-1 rounded-lg border p-3 text-sm" data-testid="meeting-action" data-status={action.status} data-allocation={action.allocation ?? undefined}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{action.title}</span>
+        <PriorityBadge priority={action.priority} />
+        {action.needed_role && <Badge variant="outline">{action.needed_role}</Badge>}
+        {action.allocation === "reallocate" && <ReallocateBadge />}
+        {action.status === "pending" && <Badge variant="secondary">Not allocated yet</Badge>}
+        {action.status === "rejected" && <Badge variant="outline">Rejected</Badge>}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor={`ma_ms_${id}`}>Milestone</Label>
-          <NativeSelect id={`ma_ms_${id}`} value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)} className="w-full">
-            <NativeSelectOption value="">Choose a milestone</NativeSelectOption>
-            {objectives.map((o) => (
-              <NativeSelectOptGroup key={o.id} label={o.title}>
-                {milestones
-                  .filter((m) => m.objective_id === o.id)
-                  .map((m) => (
-                    <NativeSelectOption key={m.id} value={m.id}>
-                      {m.title}
-                    </NativeSelectOption>
-                  ))}
-              </NativeSelectOptGroup>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`ma_pr_${id}`}>Priority</Label>
-          <NativeSelect id={`ma_pr_${id}`} value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)} className="w-full">
-            {PRIORITIES.map((p) => (
-              <NativeSelectOption key={p.value} value={p.value}>
-                {p.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`ma_due_${id}`}>Due ({viewerTz.replace(/_/g, " ")})</Label>
-          <Input id={`ma_due_${id}`} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => review(true)} disabled={busy !== null || !title.trim()}>
-          {busy === "approve" ? <Loader2Icon className="animate-spin" /> : <CheckIcon />} Approve
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => review(false)} disabled={busy !== null}>
-          {busy === "reject" ? <Loader2Icon className="animate-spin" /> : <XIcon />} Reject
-        </Button>
-      </div>
+      {action.details && <p className="text-xs text-muted-foreground">{action.details}</p>}
+      <p className="text-xs text-muted-foreground">
+        {action.status === "allocated" || action.status === "approved" ? (
+          <>
+            {assigneeName ? (
+              <>
+                Assigned to <span className="font-medium text-foreground">{assigneeName}</span>
+                {how ? ` (${how})` : ""}
+              </>
+            ) : (
+              "Added to the Backlog"
+            )}
+          </>
+        ) : action.status === "pending" ? (
+          "Waiting for a milestone in this project before it can become a task."
+        ) : (
+          "Not turned into a task."
+        )}
+        {ms ? ` · Milestone: ${ms.title}` : ""}
+        {action.suggested_due_at ? ` · Due ${formatInZone(action.suggested_due_at, viewerTz)}` : ""}
+      </p>
+      {action.task_id && (
+        <Link href={`/p/${project.id}/tasks?task=${action.task_id}`} className="text-xs font-medium text-primary hover:underline">
+          Open task
+        </Link>
+      )}
     </div>
   )
 }
@@ -440,7 +367,7 @@ function AddNotesDialog({ open, onOpenChange, onCreated }: { open: boolean; onOp
       // Keep the form if nothing was saved; otherwise the meeting page shows the error and a retry.
       if (!res.meetingId) return
     } else {
-      toast.success(`NotesBuddy found ${res.actions ?? 0} action(s) for review`)
+      toast.success(`NotesBuddy created ${res.actions ?? 0} task(s) for the team`)
     }
     setTitle("")
     setHeldAt("")

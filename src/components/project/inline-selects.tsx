@@ -47,9 +47,11 @@ export function StatusSelect({ task, size = "sm" }: { task: Task; size?: "sm" | 
 export function OwnerSelect({ task, size = "sm" }: { task: Task; size?: "sm" | "default" }) {
   const { members, me, can, updateTask, canEditTask } = useProject()
   const canAssign = can("assign_tasks")
-  // Without assign_tasks you can only claim an unowned task for yourself.
-  const disabled = !canEditTask(task) || (!canAssign && task.owner_id !== null)
-  const options = members.filter((m) => m.role || m.isOrgOwner).filter((m) => canAssign || m.id === me.id || m.id === task.owner_id)
+  // Only the Project Manager reassigns. Others can claim an unowned task or unassign themselves.
+  const mine = task.owner_id === me.id
+  const disabled = !canEditTask(task) || (!canAssign && task.owner_id !== null && !mine)
+  // The Organisation Owner (Viewer) does not take tasks.
+  const options = members.filter((m) => m.role && !m.role.is_viewer).filter((m) => canAssign || m.id === me.id || m.id === task.owner_id)
   return (
     <NativeSelect
       size={size}

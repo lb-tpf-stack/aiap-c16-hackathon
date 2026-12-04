@@ -16,7 +16,7 @@ export interface MeetingResult {
 
 const DUE_TIME = "17:00" // suggested due dates land at 5 PM in the uploader's time zone
 
-/** Saves a transcript, runs NotesBuddy on it and stores the summary, decisions and suggested actions. */
+/** Saves a transcript, runs NotesBuddy on it, stores the summary and decisions, and turns actions into allocated tasks. */
 export async function createMeetingNotes(input: {
   projectId: string
   title: string
@@ -72,26 +72,43 @@ export async function processMeeting(meetingId: string): Promise<MeetingResult> 
   const [{ data: me }, { data: project }, { data: members }, { data: milestones }] = await Promise.all([
     supabase.from("profiles").select("timezone").eq("id", user.id).single(),
     supabase.from("projects").select("name").eq("id", meeting.project_id).single(),
-    supabase.from("project_members").select("user_id, profiles!project_members_user_id_fkey(display_name, email)").eq("project_id", meeting.project_id),
+    supabase
+      .from("project_members")
+      .select("user_id, profiles!project_members_user_id_fkey(display_name, email), project_roles(name, is_viewer)")
+      .eq("project_id", meeting.project_id),
     supabase.from("milestones").select("id, title").eq("project_id", meeting.project_id).order("created_at"),
   ])
+  const { data: roleRows } = await supabase.from("project_roles").select("name, is_viewer").eq("project_id", meeting.project_id).order("created_at")
   const tz = me?.timezone || "UTC"
-  type Row = { user_id: string; profiles: { display_name: string | null; email: string } | null }
-  const people = ((members as unknown as Row[]) ?? []).map((m) => ({
-    id: m.user_id,
-    name: m.profiles?.display_name || m.profiles?.email || "",
-  }))
+  type Row = {
+    user_id: string
+    profiles: { display_name: string | null; email: string } | null
+    project_roles: { name: string; is_viewer: boolean } | null
+  }
+  // The Organisation Owner (Viewer) does not take work, so they are not offered to the AI.
+  const people = ((members as unknown as Row[]) ?? [])
+    .filter((m) => !m.project_roles?.is_viewer)
+    .map((m) => ({
+      id: m.user_id,
+      name: m.profiles?.display_name || m.profiles?.email || "",
+      role: m.project_roles?.name ?? "",
+    }))
+  const roles = (roleRows ?? []).filter((r) => !r.is_viewer).map((r) => r.name)
 
   try {
     const result = await analyzeTranscript(meeting.transcript, {
       projectName: project?.name ?? "",
       meetingTitle: meeting.title,
       meetingDate: utcIsoToZonedLocal(meeting.held_at, tz).slice(0, 10),
-      team: people.map((p) => p.name).filter(Boolean),
+      team: people.filter((p) => p.name).map((p) => (p.role ? `${p.name} (${p.role})` : p.name)),
+      roles,
       milestones: (milestones ?? []).map((m) => m.title),
     })
 
     const byName = new Map(people.map((p) => [p.name.toLowerCase(), p.id]))
+    const byRole = new Map(roles.map((r) => [r.toLowerCase(), r]))
+    // Tolerate "Priya Nair (Business Analyst)" coming back as an owner name.
+    const ownerId = (name: string | null) => (name ? (byName.get(name.replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase()) ?? null) : null)
     const byMilestone = new Map((milestones ?? []).map((m) => [m.title.toLowerCase(), m.id]))
     const rows = result.actions
       .filter((a) => a.title.trim())
@@ -102,7 +119,8 @@ export async function processMeeting(meetingId: string): Promise<MeetingResult> 
         title: a.title.trim().slice(0, 300),
         details: a.details.trim() || null,
         suggested_owner_name: a.owner_name?.trim() || null,
-        suggested_owner_id: a.owner_name ? (byName.get(a.owner_name.trim().toLowerCase()) ?? null) : null,
+        suggested_owner_id: ownerId(a.owner_name),
+        needed_role: a.role ? (byRole.get(a.role.trim().toLowerCase()) ?? a.role.trim().slice(0, 60)) : null,
         suggested_due_at: a.due_date && /^\d{4}-\d{2}-\d{2}$/.test(a.due_date) ? zonedLocalToUtcIso(`${a.due_date}T${DUE_TIME}`, tz) : null,
         suggested_milestone_id: a.milestone ? (byMilestone.get(a.milestone.trim().toLowerCase()) ?? null) : null,
         priority: a.priority,
@@ -118,7 +136,9 @@ export async function processMeeting(meetingId: string): Promise<MeetingResult> 
     if (updateError) throw new Error(updateError.message)
 
     if (rows.length) {
-      await supabase.rpc("notify_reviewers", { p_meeting: meetingId })
+      // Straight to the team: each action becomes a task for the right person (or the Project Manager to reallocate).
+      const { error: allocateError } = await supabase.rpc("allocate_meeting_actions", { p_meeting: meetingId })
+      if (allocateError) console.error("NotesBuddy allocation failed", allocateError)
       await deliverPendingEmails()
     }
     return { ok: true, meetingId, actions: rows.length }

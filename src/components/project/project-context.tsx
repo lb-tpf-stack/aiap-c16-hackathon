@@ -25,8 +25,6 @@ export interface ProjectData {
   roles: ProjectRole[]
   objectives: Objective[]
   milestones: Milestone[]
-  /** Meeting actions waiting for review (only counted for people who can review). */
-  pendingReviews: number
 }
 
 interface Ctx extends ProjectData {
@@ -66,6 +64,7 @@ export function friendlyError(message: string): string {
   if (message.includes("tasks_active_needs_owner")) return "Assign an owner before moving this task into an active status."
   if (message.includes("tasks_blocked_needs_reason")) return "Give a reason when marking a task Blocked."
   if (message.includes("row-level security")) return "You don't have permission to do that in this project."
+  if (message.includes("Owner must be a member of this project")) return "That person can't own tasks in this project."
   return message
 }
 
@@ -168,7 +167,13 @@ export function ProjectProvider({ data, children }: { data: ProjectData; childre
     async (id: string, patch: Partial<Task>) => {
       const before = tasksRef.current.find((t) => t.id === id)
       if (!before) return false
+      // Unassigning an active task sends it back to the Backlog (the database does the same).
+      if (patch.owner_id === null && before.owner_id && ACTIVE_STATUSES.includes(patch.status ?? before.status)) {
+        patch = { ...patch, status: "backlog" }
+      }
       const next = { ...before, ...patch }
+      // A new owner clears the Reallocate tag; the database does this itself.
+      if (patch.owner_id !== undefined && patch.owner_id !== before.owner_id && patch.needs_reallocation === undefined) next.needs_reallocation = false
       if (ACTIVE_STATUSES.includes(next.status) && !next.owner_id) {
         toast.error("Assign an owner before moving this task into an active status.")
         return false
