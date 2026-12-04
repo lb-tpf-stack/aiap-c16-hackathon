@@ -7,6 +7,13 @@ Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 
 > **New roles (merged 4 Dec 2026, 21:59 UTC).** The role model (Organisation Owner, Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development) and NotesBuddy's automatic allocation by role are on `main` ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4)). The live database was updated with `supabase/scripts/roles-and-allocation-setup-hosted.sql` on 4 Dec 2026 (~22:00 UTC), so https://proddle.vercel.app uses them; see [Updating the live database](#updating-the-live-database).
 
+## In progress (not on `main` yet)
+
+- **Sign-in page:** Sign up and Magic link greyed out and disabled; sign-up stays open from invite links. Fixes for new owners being sent back to "Create your organisation". Built and tested, not merged.
+- **Profile settings and task editor:** change password, colour theme, Dashboard and Save buttons on the profile; task changes held until Save. Being built.
+
+See [docs/decisions.md](docs/decisions.md) for status. This section is removed as each change merges.
+
 ## Documentation
 
 | Document | What it covers |

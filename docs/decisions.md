@@ -1,9 +1,11 @@
 # Decision log
 
-Decisions Ankur has made about Proddle, newest first. Times are UTC. "Built" says where the decision is in the code. "PR #4" means built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged to `main` on 4 Dec 2026 at 21:59 UTC.
+Decisions Ankur has made about Proddle, newest first. Times are UTC. "Built" says where the decision is in the code. "PR #4" means built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged to `main` on 4 Dec 2026 at 21:59 UTC. "Built, not merged" and "In progress" mean the change is not on `main` or live yet.
 
 | Date and time | Decision | Built |
 | --- | --- | --- |
+| 4 Dec 2026, ~23:08 | Profile settings: change password (then sign out to the login page), colour theme choice, Dashboard and Save buttons. Task editor holds changes until Save is pressed. | In progress |
+| 4 Dec 2026, ~22:53 | Sign-in page: grey out and disable Sign up and Magic link (sign-up still works from an invite link). Fix the loop that sends a new owner back to "Create your organisation". | Built, not merged (awaiting Ankur's go-ahead to push) |
 | 4 Dec 2026, 18:08 | NotesBuddy drops the approval step ("straight to the team"): actions become tasks straight away and are allocated automatically (named person, then least-busy member of the needed role, then Project Manager + Reallocate). | PR #4 |
 | 4 Dec 2026, 18:02 | Projects are created by the Project Owner, who is the Project Manager (the Organisation Owner can also create them). | PR #4 |
 | 4 Dec 2026, 18:02 | Team roles can unassign themselves from a task and progress their own task through to Done. Only the Project Manager can reassign tasks. | PR #4 |
