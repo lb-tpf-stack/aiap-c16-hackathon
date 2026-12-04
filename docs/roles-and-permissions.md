@@ -1,8 +1,8 @@
 # Roles and permissions
 
-_Last updated: 4 Dec 2026, 18:35 UTC_
+_Last updated: 4 Dec 2026, 22:05 UTC_
 
-> **Status: built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), not merged yet.** This page describes Proddle once PR #4 is merged and `supabase/scripts/roles-and-allocation-setup-hosted.sql` has been run on the live database. Until then, https://proddle.vercel.app still uses the old roles listed at the end of this page.
+> **Status: on `main`** ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged 4 Dec 2026, 21:59 UTC). The live site needs `supabase/scripts/roles-and-allocation-setup-hosted.sql` run once on the hosted database; that was not yet confirmed at the time of writing.
 
 The role model follows Ankur's decisions of 4 Dec 2026 (see [decisions.md](decisions.md)). Defined in `supabase/migrations/003_roles_and_auto_allocation.sql`.
 
@@ -52,13 +52,13 @@ All five team roles have the same permissions: view, comment and @mention, creat
 
 Migration 003 moves existing projects onto the new roles: Project Admin → Project Manager, Lead → Business Analyst, Contributor → Backend Developer, Viewer (not the owner) → AI & Frontend Developer. The Organisation Owner becomes Viewer, unless they are the project's only Project Manager. The hosted setup script also removes the old demo "QA Reviewer" role in favour of QA/Tester.
 
-## Interpretations to check (from PR #4)
+## Interpretations built in (from PR #4)
 
 - Someone clearly named in the meeting takes precedence over balancing work by role.
 - The five team roles keep "add and remove blockers".
 - The Organisation Owner as Viewer can still comment.
 
-## Before PR #4 (the live app today)
+## Old roles (before PR #4)
 
 | Role | Permissions |
 | --- | --- |

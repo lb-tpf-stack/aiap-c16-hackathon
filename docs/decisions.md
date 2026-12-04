@@ -1,6 +1,6 @@
 # Decision log
 
-Decisions Ankur has made about Proddle, newest first. Times are UTC. "Built" says where the decision is in the code. "PR #4" means built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), not merged yet.
+Decisions Ankur has made about Proddle, newest first. Times are UTC. "Built" says where the decision is in the code. "PR #4" means built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged to `main` on 4 Dec 2026 at 21:59 UTC.
 
 | Date and time | Decision | Built |
 | --- | --- | --- |

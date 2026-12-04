@@ -5,7 +5,7 @@ Built for the AIAP C16 Hackathon with Next.js (App Router), shadcn/ui (`dashboar
 
 Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 
-> **Roles are changing.** The new role model (Organisation Owner, Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development) and NotesBuddy's automatic allocation by role are built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), **not merged yet**. This README describes Proddle with PR #4 merged. Until it is merged and `supabase/scripts/roles-and-allocation-setup-hosted.sql` is run on the live database, https://proddle.vercel.app keeps the old roles (Project Admin, Lead, Contributor, Viewer) and the review-and-approve NotesBuddy flow.
+> **New roles (merged 4 Dec 2026, 21:59 UTC).** The role model (Organisation Owner, Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development) and NotesBuddy's automatic allocation by role are on `main` ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4)). The live database needs `supabase/scripts/roles-and-allocation-setup-hosted.sql` run once in the Supabase SQL Editor before https://proddle.vercel.app works with them; see [Updating the live database](#updating-the-live-database).
 
 ## Documentation
 
@@ -74,7 +74,7 @@ npx supabase status -o env    # copy API_URL, ANON_KEY, SERVICE_ROLE_KEY into .e
 npm run dev                   # http://localhost:3000
 ```
 
-Seeded accounts (password `ProddleDemo2026!`, all fictional). Roles shown are after PR #4:
+Seeded accounts (password `ProddleDemo2026!`, all fictional):
 
 | Email | Role | Time zone |
 | --- | --- | --- |
@@ -173,7 +173,7 @@ Each migration must be applied to the hosted Supabase project, either with `npx 
 | --- | --- | --- |
 | NotesBuddy (migration 002) | `supabase/migrations/002_notesbuddy.sql` | Applied |
 | Demo logins renamed to `@proddle.test` | `supabase/scripts/rename-demo-accounts-to-proddle.sql` | Run 4 Dec 2026 |
-| New roles and NotesBuddy auto-allocation (migration 003, PR #4) | `supabase/scripts/roles-and-allocation-setup-hosted.sql` (migration + new demo users + Pulse Analytics) | Not run yet; run once **before** the PR #4 deploy goes live |
+| New roles and NotesBuddy auto-allocation (migration 003, PR #4) | `supabase/scripts/roles-and-allocation-setup-hosted.sql` (migration + new demo users + Pulse Analytics) | Not confirmed as run (as of 4 Dec, 22:00 UTC); run once now that PR #4 is merged |
 
 ## Known limits
 

@@ -1,12 +1,12 @@
 # NotesBuddy (AI meeting notes)
 
-_Last updated: 4 Dec 2026, 18:35 UTC_
+_Last updated: 4 Dec 2026, 22:05 UTC_
 
 NotesBuddy turns a meeting transcript into a summary, decisions and action items, and turns every action into a Proddle task allocated to the right person by role. It has its own page in the project sidebar.
 
-> **Status: automatic allocation is built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), not merged yet.** The live app still uses the review-and-approve flow described at the end of this page until PR #4 is merged and the hosted setup script is run.
+> **Status: on `main`** ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged 4 Dec 2026, 21:59 UTC). The live site needs `supabase/scripts/roles-and-allocation-setup-hosted.sql` run once on the hosted database; that was not yet confirmed at the time of writing.
 
-## How it works (after PR #4)
+## How it works
 
 1. Anyone in the project who can create tasks pastes a transcript or uploads a `.txt` or `.vtt` file. Long transcripts are split into parts. No audio, speech-to-text, calendar or meeting bots.
 2. Claude writes a summary, the decisions made and the actions. For each action it returns a title, details, a due date, a milestone, a priority, any person clearly named as taking it, and the **role needed**, picked from the project's roles.
@@ -25,7 +25,7 @@ Migration 003 also allocates any actions that were still waiting for review unde
 
 The seeded project **Pulse Analytics** (organisation Lumen Labs) has one member per role and a processed "Pulse sprint planning" meeting that shows all three allocation paths: a named person (Sofia, Research & Development), allocation by role, and one action with no owning role that goes to the Project Manager tagged Reallocate. Logins are in the [README](../README.md#run-it-locally).
 
-## Before PR #4 (the live app today)
+## Old flow (before PR #4)
 
 Actions waited for someone with *Review meeting actions* (Project Admins) to edit, approve or reject them. Approving created an unowned Backlog task; the suggested owner was only written into the task description. That permission is removed by migration 003.
 
