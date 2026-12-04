@@ -3,7 +3,7 @@
 Task management for geographically distributed teams working toward a shared objective.
 Built for the AIAP C16 Hackathon with Next.js (App Router), shadcn/ui (`dashboard-01`), Supabase (Postgres, Auth, Row-Level Security, Realtime) and Tailwind CSS.
 
-- Light mode: tweakcn **twitter** theme. Dark mode: tweakcn theme `cmq0utlyd000004l78zpe1sm5`. The sun/moon button at the top right of every page switches between them.
+- Four colour themes from tweakcn: ResolveAI App (`cmmchk1by000004kwag9rfifg`, default), NLAN (`cmli80zt6000004l757xqgizs`), Zen Inspired (`cmlm03etv000204lh15608kec`) and Tokyo Night (`cmv460rwn000104l7045b3563`, dark). The 4-way switch at the top right of every page changes theme, and the browser remembers the choice. Themes are defined in `src/app/globals.css` and listed in `src/lib/themes.ts`.
 
 ## What it does
 
@@ -37,7 +37,7 @@ src/
   components/
     app-sidebar.tsx nav-main.tsx nav-user.tsx site-header.tsx   adapted from dashboard-01
     project/                         task table, drawer, mention composer, overview, objectives, inbox, members & roles
-    auth/ org/ common/               forms, theme toggle, time-zone picker
+    auth/ org/ common/               forms, theme switch, time-zone picker
     ui/                              shadcn components (base-ui)
   lib/                               supabase clients, time-zone helpers, types, email
 tests/                               Playwright: database rules + browser end-to-end
@@ -77,7 +77,7 @@ npx playwright test --trace off    # resets the local DB, starts `npm start` if 
 ```
 
 `tests/db-rules.spec.ts` checks RLS and database rules through the Supabase API (tenant isolation, one organisation per person, owner required, blocked reason, Done guard, cycles, permissions, mentions).
-`tests/e2e-*.spec.ts` drive the real app in Chromium: owner sign-up → organisation → project → Project Admin invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Viewer read-only; theme toggle.
+`tests/e2e-*.spec.ts` drive the real app in Chromium: owner sign-up → organisation → project → Project Admin invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Viewer read-only; theme switch and input visibility in all four themes.
 
 ## Connect a hosted Supabase project
 

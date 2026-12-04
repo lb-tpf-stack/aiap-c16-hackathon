@@ -35,7 +35,7 @@ export function SiteHeader() {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mx-2 h-4 data-vertical:self-auto" />
         <h1 className="truncate text-base font-medium">{TITLES[seg] ?? project.name}</h1>
-        <span className="ml-auto hidden pr-12 text-xs text-muted-foreground sm:inline">{now}</span>
+        <span className="ml-auto hidden pr-36 text-xs text-muted-foreground sm:inline">{now}</span>
       </div>
     </header>
   )

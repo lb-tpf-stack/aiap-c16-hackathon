@@ -49,7 +49,7 @@ export function OrgDashboard({ orgId, orgName, projects, me }: { orgId: string; 
 
   return (
     <div className="mx-auto flex min-h-svh max-w-5xl flex-col gap-6 p-4 md:p-8">
-      <header className="flex flex-wrap items-center justify-between gap-3 pr-12">
+      <header className="flex flex-wrap items-center justify-between gap-3 pr-36">
         <div className="flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <BellRingIcon className="size-5" />

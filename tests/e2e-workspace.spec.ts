@@ -128,12 +128,31 @@ test("a Viewer can read but cannot create or edit tasks", async ({ page }) => {
   await expect(page.getByLabel("Status of Submit beta build for review")).toBeDisabled()
 })
 
-test("light/dark toggle switches the theme", async ({ page }) => {
+test("the 4-way theme switch changes and remembers the colour theme", async ({ page }) => {
   await page.goto("/login")
   const html = page.locator("html")
-  const before = (await html.getAttribute("class")) ?? ""
-  await page.getByTestId("theme-toggle").click()
-  await expect(html).not.toHaveClass(before.includes("dark") ? /dark/ : /^((?!dark).)*$/)
-  const after = (await html.getAttribute("class")) ?? ""
-  expect(after.includes("dark")).toBe(!before.includes("dark"))
+  await expect(html).toHaveAttribute("data-theme", "resolve")
+  const switcher = page.getByRole("radiogroup", { name: "Colour theme" })
+  for (const [label, id] of [["NLAN", "nlan"], ["Zen", "zen"], ["Tokyo Night", "tokyo"], ["ResolveAI", "resolve"]]) {
+    await switcher.getByRole("radio", { name: `${label} theme` }).click()
+    await expect(html).toHaveAttribute("data-theme", id)
+    await expect(switcher.getByRole("radio", { name: `${label} theme` })).toHaveAttribute("aria-checked", "true")
+  }
+  await switcher.getByRole("radio", { name: "Zen theme" }).click()
+  await page.reload()
+  await expect(html).toHaveAttribute("data-theme", "zen")
+})
+
+test("input fields have a visible border in every theme", async ({ page }) => {
+  await page.goto("/login")
+  const email = page.getByLabel("Work email")
+  for (const label of ["ResolveAI", "NLAN", "Zen", "Tokyo Night"]) {
+    await page.getByRole("radio", { name: `${label} theme` }).click()
+    const { border, bg, pageBg } = await email.evaluate((el) => {
+      const cs = getComputedStyle(el)
+      return { border: cs.borderTopColor, bg: cs.backgroundColor, pageBg: getComputedStyle(document.body).backgroundColor }
+    })
+    expect(border, `${label} border`).not.toBe(pageBg)
+    expect(bg, `${label} background`).not.toBe("rgba(0, 0, 0, 0)")
+  }
 })

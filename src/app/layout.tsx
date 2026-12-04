@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { ThemeProvider } from "@/components/common/theme-provider"
-import { ThemeToggle } from "@/components/common/theme-toggle"
+import { ThemeSwitch } from "@/components/common/theme-switch"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -16,20 +16,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <head>
-        {/* Theme fonts: Open Sans (light, twitter theme); Orbitron + Share Tech Mono (dark theme). */}
+        {/* Fonts used by the four colour themes (see src/lib/themes.ts). */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700&family=Share+Tech+Mono&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:wght@400;600&family=Alan+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Playfair+Display:wght@400;600&display=swap"
         />
       </head>
       <body className="min-h-full bg-background text-foreground">
         <ThemeProvider>
           <TooltipProvider>
             {children}
-            <ThemeToggle />
+            <ThemeSwitch />
           </TooltipProvider>
           <Toaster richColors position="top-center" />
         </ThemeProvider>
