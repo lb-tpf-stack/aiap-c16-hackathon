@@ -4,7 +4,7 @@ _Last updated: 4 Dec 2026, 22:05 UTC_
 
 NotesBuddy turns a meeting transcript into a summary, decisions and action items, and turns every action into a Proddle task allocated to the right person by role. It has its own page in the project sidebar.
 
-> **Status: on `main`** ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged 4 Dec 2026, 21:59 UTC). The live site needs `supabase/scripts/roles-and-allocation-setup-hosted.sql` run once on the hosted database; that was not yet confirmed at the time of writing.
+> **Status: on `main`** ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged 4 Dec 2026, 21:59 UTC). The live database was updated with `supabase/scripts/roles-and-allocation-setup-hosted.sql` on 4 Dec 2026 (~22:00 UTC).
 
 ## How it works
 

@@ -2,7 +2,7 @@
 
 _Last updated: 4 Dec 2026, 22:05 UTC_
 
-> **Status: on `main`** ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged 4 Dec 2026, 21:59 UTC). The live site needs `supabase/scripts/roles-and-allocation-setup-hosted.sql` run once on the hosted database; that was not yet confirmed at the time of writing.
+> **Status: on `main`** ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), merged 4 Dec 2026, 21:59 UTC). The live database was updated with `supabase/scripts/roles-and-allocation-setup-hosted.sql` on 4 Dec 2026 (~22:00 UTC).
 
 The role model follows Ankur's decisions of 4 Dec 2026 (see [decisions.md](decisions.md)). Defined in `supabase/migrations/003_roles_and_auto_allocation.sql`.
 
