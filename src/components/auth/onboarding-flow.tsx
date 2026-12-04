@@ -62,7 +62,7 @@ export function OnboardingFlow(props: {
           <CardHeader>
             <CardTitle>Create your organisation</CardTitle>
             <CardDescription>
-              You will be its owner. Next you create projects and invite a Project Admin for each one. Joining an existing team instead? Open the invite link from your email.
+              You will be its owner. Next you create projects and invite a Project Manager for each one. Joining an existing team instead? Open the invite link from your email.
             </CardDescription>
           </CardHeader>
           <CardContent>

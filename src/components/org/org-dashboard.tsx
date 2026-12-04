@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRightIcon, BellRingIcon, FolderPlusIcon, Loader2Icon, LogOutIcon, MailPlusIcon, UserCogIcon } from "lucide-react"
+import { ArrowRightIcon, BellRingIcon, FolderPlusIcon, Loader2Icon, LogOutIcon, MailPlusIcon, Trash2Icon, UserCogIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -82,7 +82,7 @@ export function OrgDashboard({ orgId, orgName, projects, me }: { orgId: string; 
         <Card>
           <CardHeader>
             <CardTitle>Create your first project</CardTitle>
-            <CardDescription>Then invite a Project Admin to run it. They invite the rest of the team and assign roles.</CardDescription>
+            <CardDescription>Then invite a Project Manager to run it. They invite the rest of the team and assign roles.</CardDescription>
           </CardHeader>
         </Card>
       )}
@@ -93,12 +93,38 @@ export function OrgDashboard({ orgId, orgName, projects, me }: { orgId: string; 
         ))}
       </div>
 
+      <Card className="mt-6 border-destructive/40" data-testid="danger-zone">
+        <CardHeader>
+          <CardTitle className="text-destructive">Danger zone</CardTitle>
+          <CardDescription>Only you, the organisation owner, can delete projects or the whole organisation. This cannot be undone.</CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <ConfirmDelete
+            label="Delete organisation"
+            title={`Delete ${orgName}?`}
+            description="This deletes every project, task, meeting and membership in the organisation. Type the organisation name to confirm."
+            confirmText={orgName}
+            onConfirm={async () => {
+              const { error } = await getSupabaseBrowser().rpc("delete_organization", { p_org: orgId, p_confirm_name: orgName })
+              if (error) {
+                toast.error(error.message)
+                return false
+              }
+              toast.success("Organisation deleted")
+              router.push("/onboarding")
+              router.refresh()
+              return true
+            }}
+          />
+        </CardFooter>
+      </Card>
+
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent>
           <form onSubmit={createProject} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>New project</DialogTitle>
-              <DialogDescription>Default roles (Project Admin, Lead, Contributor, Viewer) are created with it.</DialogDescription>
+              <DialogDescription>Default roles are created with it: Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst and Research & Development. You are added as Viewer.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-2">
               <Label htmlFor="project_name">Name</Label>
@@ -148,7 +174,7 @@ function ProjectCard({ project, me }: { project: OrgProject; me: string }) {
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
         <div>
-          <p className="mb-1 font-medium">Project Admins</p>
+          <p className="mb-1 font-medium">Project Managers</p>
           {project.admins.length === 0 && project.pendingAdminInvites.length === 0 && <p className="text-muted-foreground">None yet. Invite one below.</p>}
           <ul className="grid gap-1">
             {project.admins.map((a) => (
@@ -168,23 +194,104 @@ function ProjectCard({ project, me }: { project: OrgProject; me: string }) {
             type="email"
             required
             placeholder="employee@company.com"
-            aria-label={`Invite Project Admin to ${project.name}`}
+            aria-label={`Invite Project Manager to ${project.name}`}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
           <Button type="submit" variant="secondary" disabled={busy}>
             {busy ? <Loader2Icon className="animate-spin" /> : <MailPlusIcon />}
-            Invite admin
+            Invite PM
           </Button>
         </form>
         {lastLink && <CopyLink link={lastLink} />}
       </CardContent>
-      <CardFooter className="justify-between">
+      <CardFooter className="justify-between gap-2">
         <span className="text-xs text-muted-foreground">{project.memberCount} member(s)</span>
-        <Button variant="ghost" size="sm" render={<Link href={`/p/${project.id}`} />}>
-          Open <ArrowRightIcon />
-        </Button>
+        <span className="flex gap-1">
+          <ConfirmDelete
+            label="Delete"
+            compact
+            title={`Delete ${project.name}?`}
+            description="This deletes the project with all its tasks, objectives, meetings and memberships. Type the project name to confirm."
+            confirmText={project.name}
+            onConfirm={async () => {
+              const { error } = await getSupabaseBrowser().from("projects").delete().eq("id", project.id)
+              if (error) {
+                toast.error(error.message)
+                return false
+              }
+              toast.success(`Project "${project.name}" deleted`)
+              router.refresh()
+              return true
+            }}
+          />
+          <Button variant="ghost" size="sm" render={<Link href={`/p/${project.id}`} />}>
+            Open <ArrowRightIcon />
+          </Button>
+        </span>
       </CardFooter>
     </Card>
+  )
+}
+
+function ConfirmDelete({
+  label,
+  title,
+  description,
+  confirmText,
+  onConfirm,
+  compact,
+}: {
+  label: string
+  title: string
+  description: string
+  confirmText: string
+  onConfirm: () => Promise<boolean>
+  compact?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState("")
+  const [busy, setBusy] = useState(false)
+  return (
+    <>
+      <Button variant={compact ? "ghost" : "destructive"} size={compact ? "sm" : "default"} onClick={() => setOpen(true)}>
+        <Trash2Icon /> {label}
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o)
+          if (!o) setTyped("")
+        }}
+      >
+        <DialogContent>
+          <form
+            className="grid gap-4"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              setBusy(true)
+              const ok = await onConfirm()
+              setBusy(false)
+              if (ok) setOpen(false)
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription>{description}</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-2">
+              <Label htmlFor="confirm_name">Type &quot;{confirmText}&quot;</Label>
+              <Input id="confirm_name" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="submit" variant="destructive" disabled={busy || typed !== confirmText}>
+                {busy && <Loader2Icon className="animate-spin" />}
+                Delete permanently
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

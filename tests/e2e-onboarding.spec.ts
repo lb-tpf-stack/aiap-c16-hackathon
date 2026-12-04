@@ -19,12 +19,12 @@ async function completeProfile(page: Page, opts: { tz: string }) {
   await page.getByRole("button", { name: "Continue" }).click()
 }
 
-test("organisation owner → Project Admin → employee, end to end", async ({ browser }) => {
+test("organisation owner → Project Manager → employee, end to end", async ({ browser }) => {
   const ownerEmail = uniqueEmail("owner")
   const adminEmail = uniqueEmail("admin")
   const devEmail = uniqueEmail("dev")
 
-  // 1. Owner signs up, creates the organisation and a project, invites a Project Admin.
+  // 1. Owner signs up, creates the organisation and a project, invites a Project Manager.
   const ownerCtx = await browser.newContext({ timezoneId: "Europe/London" })
   const owner = await ownerCtx.newPage()
   await owner.goto("/login")
@@ -39,18 +39,18 @@ test("organisation owner → Project Admin → employee, end to end", async ({ b
   await owner.getByRole("button", { name: "Create project" }).click()
   const card = owner.getByTestId("project-card-Orion")
   await expect(card).toBeVisible()
-  await card.getByLabel("Invite Project Admin to Orion").fill(adminEmail)
-  await card.getByRole("button", { name: "Invite admin" }).click()
+  await card.getByLabel("Invite Project Manager to Orion").fill(adminEmail)
+  await card.getByRole("button", { name: "Invite PM" }).click()
   const adminLink = await card.getByTestId("invite-link").inputValue()
   expect(adminLink).toMatch(/\/invite\/[0-9a-f-]{36}$/)
   await expect(card.getByText(adminEmail)).toBeVisible()
 
-  // 2. The invited Project Admin (New York) signs up from the link and accepts.
+  // 2. The invited Project Manager (New York) signs up from the link and accepts.
   const adminCtx = await browser.newContext({ timezoneId: "America/New_York" })
   const admin = await adminCtx.newPage()
   await admin.goto(new URL(adminLink).pathname)
   await expect(admin.getByText("Join Orion")).toBeVisible()
-  await expect(admin.getByText("Project Admin")).toBeVisible()
+  await expect(admin.getByText("Project Manager")).toBeVisible()
   await admin.getByRole("link", { name: "Create an account to accept" }).click()
   await expect(admin.getByLabel("Work email")).toHaveValue(adminEmail)
   await signUp(admin, { email: adminEmail, name: "Avery Admin", tz: "America/New_York" })
@@ -59,7 +59,7 @@ test("organisation owner → Project Admin → employee, end to end", async ({ b
   await expect(admin).toHaveURL(/\/p\/[0-9a-f-]+$/)
   const projectUrl = admin.url()
 
-  // 3. Project Admin creates a custom role, an objective + milestone, and invites an employee with that role.
+  // 3. Project Manager creates a custom role, an objective + milestone, and invites an employee with that role.
   await admin.goto(`${projectUrl}/members`)
   await admin.getByRole("tab", { name: "Roles" }).click()
   await admin.getByRole("button", { name: "New role" }).click()

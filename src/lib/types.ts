@@ -32,7 +32,6 @@ export type Permission =
   | "manage_objectives"
   | "manage_members"
   | "manage_roles"
-  | "review_actions"
 
 export interface Profile {
   id: string
@@ -55,7 +54,10 @@ export interface ProjectRole {
   name: string
   description: string | null
   permissions: Permission[]
+  /** The locked Project Manager role. */
   is_admin: boolean
+  /** The locked Viewer role, reserved for the Organisation Owner. */
+  is_viewer: boolean
 }
 
 export interface ProjectMember {
@@ -94,6 +96,8 @@ export interface Task {
   owner_id: string | null
   due_at: string | null
   blocked_reason: string | null
+  /** "Reallocate" tag: NotesBuddy was unsure who should own it, so the Project Manager has it for now. */
+  needs_reallocation: boolean
   created_by: string | null
   updated_by: string | null
   created_at: string
@@ -178,7 +182,11 @@ export interface MeetingAction {
   suggested_due_at: string | null
   suggested_milestone_id: string | null
   priority: TaskPriority
-  status: "pending" | "approved" | "rejected"
+  /** "allocated" since automatic allocation; "approved"/"rejected" are from the earlier review flow. */
+  status: "pending" | "allocated" | "approved" | "rejected"
+  needed_role: string | null
+  assigned_to: string | null
+  allocation: "named" | "role" | "reallocate" | null
   reviewed_by: string | null
   reviewed_at: string | null
   task_id: string | null

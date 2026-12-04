@@ -4,7 +4,7 @@ import { atlasProjectId, login, USERS } from "./helpers"
 
 // Browser tests against seeded data (Lumen Labs / Atlas Launch).
 
-test("Project Admin sees the dashboard with blocked summary and team clocks", async ({ page }) => {
+test("Project Manager sees the dashboard with blocked summary and team clocks", async ({ page }) => {
   await login(page, USERS.marcus.email)
   await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/)
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible()
@@ -95,12 +95,12 @@ test("objective progress updates when a task is completed", async ({ page }) => 
   await login(page, USERS.priya.email)
   await page.goto(`/p/${pid}/objectives`)
   const stability = page.getByTestId("objective-card").filter({ hasText: "Reach 99.9% crash-free sessions" })
-  // Seed: 5 tasks under this objective, 1 done -> 20%
-  await expect(stability.getByTestId("objective-percent")).toHaveText("20%")
+  // Seed: 7 tasks under this objective (2 from the NotesBuddy meeting), 1 done -> 14%
+  await expect(stability.getByTestId("objective-percent")).toHaveText("14%")
   await page.goto(`/p/${pid}/tasks`)
   await page.locator('[data-task-title="Upload debug symbols in CI"]').getByLabel("Status of Upload debug symbols in CI").selectOption("done")
   await page.goto(`/p/${pid}/objectives`)
-  await expect(page.getByTestId("objective-card").filter({ hasText: "Reach 99.9% crash-free sessions" }).getByTestId("objective-percent")).toHaveText("40%")
+  await expect(page.getByTestId("objective-card").filter({ hasText: "Reach 99.9% crash-free sessions" }).getByTestId("objective-percent")).toHaveText("29%")
 })
 
 test("the same due date is shown in each viewer's own time zone", async ({ browser }) => {
@@ -119,9 +119,9 @@ test("the same due date is shown in each viewer's own time zone", async ({ brows
   expect(london).not.toEqual(tokyo) // 9 hours apart
 })
 
-test("a Viewer can read but cannot create or edit tasks", async ({ page }) => {
+test("the organisation owner is a Viewer: can read but cannot create or edit tasks", async ({ page }) => {
   const pid = await atlasProjectId()
-  await login(page, USERS.lucas.email)
+  await login(page, USERS.amelia.email)
   await page.goto(`/p/${pid}/tasks`)
   await expect(page.getByTestId("task-row").first()).toBeVisible()
   await expect(page.getByRole("button", { name: "New task" })).toHaveCount(0)

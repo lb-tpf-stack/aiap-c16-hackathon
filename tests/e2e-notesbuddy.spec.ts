@@ -31,56 +31,46 @@ test("a .vtt transcript is reduced to speaker lines, and long transcripts are ch
   expect(chunks.join("\n")).toBe(long)
 })
 
-test("only a Project Admin can approve meeting actions; approval creates an unowned Backlog task", async ({ page }) => {
+test("the seeded meeting's actions were allocated by name or sent to the Project Manager to reallocate", async ({ page }) => {
   const projectId = await atlasProjectId()
 
-  // A Contributor sees the suggestions but cannot review them, in the UI or the database.
-  const kenji = await clientAs("kenji")
-  const { data: pending } = await kenji.from("meeting_actions").select("id, title").eq("meeting_id", SEEDED_MEETING).order("position")
-  expect(pending).toHaveLength(3)
-  const { error: denied } = await kenji.rpc("review_meeting_action", { p_action: pending![0].id, p_approve: true })
-  expect(denied?.message).toMatch(/Only a Project Admin/)
+  const marcus = await clientAs("marcus")
+  const { data: actions } = await marcus
+    .from("meeting_actions")
+    .select("title, status, allocation, assigned_to, task_id")
+    .eq("meeting_id", SEEDED_MEETING)
+    .order("position")
+  expect(actions!.map((a) => [a.status, a.allocation])).toEqual([
+    ["allocated", "named"],
+    ["allocated", "reallocate"],
+    ["allocated", "named"],
+  ])
+  expect(actions![0].assigned_to).toBe("33333333-3333-4333-8333-333333333333") // Priya said she would do it
+  expect(actions![1].assigned_to).toBe("22222222-2222-4222-8222-222222222222") // no clear role: the Project Manager
 
+  const { data: runbook } = await marcus.from("tasks").select("status, owner_id, needs_reallocation").eq("id", actions![1].task_id).single()
+  expect(runbook).toEqual({ status: "backlog", owner_id: "22222222-2222-4222-8222-222222222222", needs_reallocation: true })
+  const { data: priyaTask } = await marcus.from("tasks").select("status, needs_reallocation").eq("id", actions![0].task_id).single()
+  expect(priyaTask).toEqual({ status: "todo", needs_reallocation: false })
+
+  // There is no approval step any more: the page shows who got each action.
   await login(page, USERS.marcus.email)
   await page.goto(`/p/${projectId}/notes?meeting=${SEEDED_MEETING}`)
-  await expect(page.getByTestId("badge-NotesBuddy")).toHaveText("3")
   await expect(page.getByTestId("meeting-summary")).toContainText("beta submission")
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0)
+  const runbookRow = page.getByTestId("meeting-action").filter({ hasText: "Write a runbook for reading crash reports" })
+  await expect(runbookRow).toHaveAttribute("data-allocation", "reallocate")
+  await expect(runbookRow.getByTestId("reallocate-badge")).toBeVisible()
+  await expect(page.getByTestId("meeting-action").filter({ hasText: "Add release branches to the symbols upload job" })).toContainText("Assigned to Priya Nair")
 
-  const first = page.getByTestId("meeting-action").filter({ hasText: "Symbols only upload from main today." })
-  await first.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByText("Approved: added to the Backlog")).toBeVisible()
-  await expect(page.getByTestId("meeting-action").filter({ hasText: "Add release branches to the symbols upload job" })).toHaveAttribute("data-status", "approved")
-
-  const second = page.getByTestId("meeting-action").filter({ hasText: "Short guide so anyone can triage a crash." })
-  await second.getByRole("button", { name: "Reject" }).click()
-  await expect(page.getByTestId("meeting-action").filter({ hasText: "Write a runbook for reading crash reports" })).toHaveAttribute("data-status", "rejected")
-  await expect(page.getByTestId("badge-NotesBuddy")).toHaveText("1")
-
-  const marcus = await clientAs("marcus")
-  const { data: approved } = await marcus.from("meeting_actions").select("task_id, status").eq("meeting_id", SEEDED_MEETING).eq("position", 0).single()
-  expect(approved!.status).toBe("approved")
-  const { data: task } = await marcus.from("tasks").select("status, owner_id, milestone_id, description").eq("id", approved!.task_id).single()
-  expect(task!.status).toBe("backlog")
-  expect(task!.owner_id).toBeNull()
-  expect(task!.milestone_id).not.toBeNull()
-  expect(task!.description).toContain("Suggested owner: Priya Nair")
-
-  // The new task shows its origin in the activity log, and Kenji (a Contributor) can take it.
-  await page.getByRole("link", { name: "Open task" }).first().click()
-  await expect(page.getByText(/approved this action from meeting "Weekly launch sync"/)).toBeVisible()
-  const { error: claimError } = await kenji.from("tasks").update({ owner_id: (await kenji.auth.getUser()).data.user!.id }).eq("id", approved!.task_id)
-  expect(claimError).toBeNull()
-
-  // Reviewed actions cannot be reviewed twice.
-  const { error: twice } = await marcus.rpc("review_meeting_action", { p_action: pending![0].id, p_approve: false })
-  expect(twice?.message).toMatch(/already been reviewed/)
-
-  // Leave the seeded project as it was, so other specs see the original task counts.
-  const { error: cleanup } = await marcus.from("tasks").delete().eq("id", approved!.task_id)
-  expect(cleanup).toBeNull()
+  // The task drawer shows where the task came from and the Reallocate banner.
+  await runbookRow.getByRole("link", { name: "Open task" }).click()
+  const drawer = page.getByTestId("task-drawer")
+  await expect(drawer.getByTestId("reallocate-banner")).toBeVisible()
+  await expect(drawer.getByText(/created this from meeting "Weekly launch sync"/)).toBeVisible()
 })
 
-test("a Lead uploads a .vtt transcript; NotesBuddy suggests actions and notifies the Project Admins", async ({ page }) => {
+test("a team member uploads a .vtt transcript; NotesBuddy creates tasks and allocates them by role", async ({ page }) => {
   const projectId = await atlasProjectId()
   await login(page, USERS.priya.email)
   await page.goto(`/p/${projectId}/notes`)
@@ -94,34 +84,44 @@ test("a Lead uploads a .vtt transcript; NotesBuddy suggests actions and notifies
   })
   await expect(page.getByText(/after removing timestamps/)).toBeVisible()
   await page.getByRole("button", { name: "Summarise with NotesBuddy" }).click()
-  await expect(page.getByText("NotesBuddy found 2 action(s) for review")).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText("NotesBuddy created 3 task(s) for the team")).toBeVisible({ timeout: 30_000 })
 
   const detail = page.getByTestId("meeting-detail")
   await expect(detail.getByTestId("meeting-summary")).toContainText("FAKE-AI summary")
   await expect(detail.getByText("Ship symbols for release branches before the beta.")).toBeVisible()
-  // A Lead can see the suggestions but cannot approve them.
-  await expect(detail.getByText("Waiting for review")).toHaveCount(2)
-  await expect(detail.getByRole("button", { name: "Approve" })).toHaveCount(0)
-  await expect(detail.getByText("Someone Unknown (not on this project)")).toBeVisible()
+  await expect(detail.getByTestId("meeting-action").filter({ hasText: "Book a crash triage session" }).getByTestId("reallocate-badge")).toBeVisible()
 
   const priya = await clientAs("priya")
   const { data: meeting } = await priya.from("meetings").select("id, source, transcript, status").eq("title", "Crash triage").single()
   expect(meeting!.status).toBe("ready")
   expect(meeting!.source).toBe("vtt")
   expect(meeting!.transcript).toBe("Priya Nair: I will add release branches to the symbols job this week.")
-  const { data: actions } = await priya.from("meeting_actions").select("title, suggested_owner_id, suggested_milestone_id, suggested_due_at").eq("meeting_id", meeting!.id).order("position")
-  expect(actions![0].suggested_owner_id).not.toBeNull()
-  expect(actions![0].suggested_milestone_id).not.toBeNull()
+  const { data: actions } = await priya
+    .from("meeting_actions")
+    .select("title, status, needed_role, allocation, assigned_to, suggested_due_at, task_id")
+    .eq("meeting_id", meeting!.id)
+    .order("position")
   // 2030-01-10 at 17:00 in Priya's time zone (Asia/Kolkata, UTC+5:30)
   expect(new Date(actions![0].suggested_due_at!).toISOString()).toBe("2030-01-10T11:30:00.000Z")
-  expect(actions![1].suggested_owner_id).toBeNull()
+  expect(actions!.map((a) => [a.needed_role, a.allocation, a.assigned_to])).toEqual([
+    ["Business Analyst", "named", "33333333-3333-4333-8333-333333333333"], // Priya, named in the meeting
+    ["QA/Tester", "reallocate", "22222222-2222-4222-8222-222222222222"], // nobody on Atlas is QA/Tester yet: Marcus, tagged Reallocate
+    ["Backend Developer", "role", "44444444-4444-4444-8444-444444444444"], // Kenji is the only Backend Developer
+  ])
+  expect(actions!.every((a) => a.status === "allocated" && a.task_id)).toBe(true)
 
+  // Kenji now owns the Backend task, ready to start.
+  const kenji = await clientAs("kenji")
+  const { data: kenjiTask } = await kenji.from("tasks").select("owner_id, status").eq("id", actions![2].task_id).single()
+  expect(kenjiTask).toEqual({ owner_id: "44444444-4444-4444-8444-444444444444", status: "todo" })
+
+  // Leave Atlas as it was for the other specs.
   const marcus = await clientAs("marcus")
-  const { data: notes } = await marcus.from("notifications").select("kind, data").eq("kind", "actions_to_review")
-  expect(notes!.some((n) => (n.data as { meeting_id?: string }).meeting_id === meeting!.id)).toBe(true)
+  const { error: cleanup } = await marcus.from("tasks").delete().in("id", actions!.map((a) => a.task_id))
+  expect(cleanup).toBeNull()
 })
 
-test("a failed AI call is shown with a retry, and Viewers cannot add notes", async ({ page }) => {
+test("a failed AI call is shown with a retry, and the Viewer cannot add notes", async ({ page }) => {
   const projectId = await atlasProjectId()
   await login(page, USERS.kenji.email)
   await page.goto(`/p/${projectId}/notes`)
@@ -132,7 +132,7 @@ test("a failed AI call is shown with a retry, and Viewers cannot add notes", asy
   await expect(page.getByRole("alert").filter({ hasText: "The AI service returned an error (400)" })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
 
-  const lucas = await clientAs("lucas")
-  const { error } = await lucas.from("meetings").insert({ project_id: projectId, title: "x", source: "paste", transcript: "Lucas: this should not be allowed.", created_by: (await lucas.auth.getUser()).data.user!.id })
+  const amelia = await clientAs("amelia")
+  const { error } = await amelia.from("meetings").insert({ project_id: projectId, title: "x", source: "paste", transcript: "Amelia: this should not be allowed.", created_by: (await amelia.auth.getUser()).data.user!.id })
   expect(error).not.toBeNull()
 })

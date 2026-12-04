@@ -31,7 +31,6 @@ export const PERMISSION_LABELS: { key: Permission; label: string }[] = [
   { key: "manage_objectives", label: "Manage objectives and milestones" },
   { key: "manage_members", label: "Invite and manage members" },
   { key: "manage_roles", label: "Create and edit roles" },
-  { key: "review_actions", label: "Review meeting actions" },
 ]
 
 export function MembersView() {
@@ -100,10 +99,10 @@ function MembersTab() {
                   </span>
                 </div>
                 {m.role ? (
-                  canManage && m.id !== me.id && (!isAdminRole || canAdmin) ? (
+                  canManage && m.id !== me.id && !m.isOrgOwner && (!isAdminRole || canAdmin) ? (
                     <NativeSelect aria-label={`Role of ${name}`} value={m.role.id} onChange={(e) => void changeRole(m.id, e.target.value)}>
                       {roles
-                        .filter((r) => !r.is_admin || canAdmin)
+                        .filter((r) => !r.is_viewer && (!r.is_admin || canAdmin))
                         .map((r) => (
                           <NativeSelectOption key={r.id} value={r.id}>
                             {r.name}
@@ -116,7 +115,7 @@ function MembersTab() {
                 ) : (
                   <Badge variant="outline">Not a member (owner access)</Badge>
                 )}
-                {m.role && canManage && m.id !== me.id && (!isAdminRole || canAdmin) && (
+                {m.role && canManage && m.id !== me.id && !m.isOrgOwner && (!isAdminRole || canAdmin) && (
                   <Button variant="ghost" size="icon-sm" aria-label={`Remove ${name}`} onClick={() => void remove(m.id)}>
                     <UserMinusIcon />
                   </Button>
@@ -135,9 +134,9 @@ function InvitesTab() {
   const { roles, can, project } = useProject()
   const supabase = getSupabaseBrowser()
   const canAdmin = can("manage_roles")
-  const assignable = roles.filter((r) => !r.is_admin || canAdmin)
+  const assignable = roles.filter((r) => !r.is_viewer && (!r.is_admin || canAdmin))
   const [email, setEmail] = useState("")
-  const [roleId, setRoleId] = useState(assignable.find((r) => r.name === "Contributor")?.id ?? assignable[0]?.id ?? "")
+  const [roleId, setRoleId] = useState(assignable.find((r) => !r.is_admin)?.id ?? assignable[0]?.id ?? "")
   const [busy, setBusy] = useState(false)
   const [invites, setInvites] = useState<Invitation[]>([])
   const [origin, setOrigin] = useState("")
@@ -244,20 +243,20 @@ function RolesTab() {
     <Card>
       <CardHeader>
         <CardTitle>Roles</CardTitle>
-        <CardDescription>Project Admin is locked. Other roles can be edited, and Project Admins can create new ones.</CardDescription>
+        <CardDescription>Project Manager and Viewer are locked. Viewer is kept for the organisation owner. Other roles can be edited, and Project Managers can create new ones.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {roles.map((r) => (
           <div key={r.id} className="grid gap-2 rounded-md border p-3" data-testid="role-row">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{r.name}</span>
-              {r.is_admin && (
+              {(r.is_admin || r.is_viewer) && (
                 <Badge variant="outline">
                   <LockIcon /> locked
                 </Badge>
               )}
               <span className="text-xs text-muted-foreground">{members.filter((m) => m.role?.id === r.id).length} member(s)</span>
-              {canManage && !r.is_admin && (
+              {canManage && !r.is_admin && !r.is_viewer && (
                 <span className="ml-auto flex gap-1">
                   <Button variant="ghost" size="icon-sm" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r)}>
                     <PencilIcon />

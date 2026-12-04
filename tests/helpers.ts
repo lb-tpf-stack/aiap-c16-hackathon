@@ -19,11 +19,12 @@ export const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 export const PASSWORD = "ProddleDemo2026!"
 
 export const USERS = {
-  amelia: { email: "amelia@proddle.test", name: "Amelia Clarke", tz: "Europe/London" }, // org owner
-  marcus: { email: "marcus@proddle.test", name: "Marcus Reed", tz: "America/New_York" }, // Project Admin
-  priya: { email: "priya@proddle.test", name: "Priya Nair", tz: "Asia/Kolkata" }, // Lead
-  kenji: { email: "kenji@proddle.test", name: "Kenji Watanabe", tz: "Asia/Tokyo" }, // Contributor
-  lucas: { email: "lucas@proddle.test", name: "Lucas Silva", tz: "America/Sao_Paulo" }, // Viewer
+  amelia: { email: "amelia@proddle.test", name: "Amelia Clarke", tz: "Europe/London" }, // org owner, Viewer on every project
+  marcus: { email: "marcus@proddle.test", name: "Marcus Reed", tz: "America/New_York" }, // Project Manager
+  priya: { email: "priya@proddle.test", name: "Priya Nair", tz: "Asia/Kolkata" }, // Business Analyst
+  kenji: { email: "kenji@proddle.test", name: "Kenji Watanabe", tz: "Asia/Tokyo" }, // Backend Developer
+  lucas: { email: "lucas@proddle.test", name: "Lucas Silva", tz: "America/Sao_Paulo" }, // AI & Frontend Developer
+  daniel: { email: "daniel@proddle.test", name: "Daniel Okafor", tz: "Africa/Lagos" }, // Pulse Analytics: Project Manager
   zoe: { email: "zoe@northwind.test", name: "Zoe Hart", tz: "Australia/Sydney" }, // other organisation
 } as const
 

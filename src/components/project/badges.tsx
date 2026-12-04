@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangleIcon, ClockIcon, LinkIcon } from "lucide-react"
+import { AlertTriangleIcon, ClockIcon, LinkIcon, ShuffleIcon } from "lucide-react"
 
 import { useProject } from "@/components/project/project-context"
 import { UserAvatar } from "@/components/project/user-avatar"
@@ -27,6 +27,15 @@ export function PriorityBadge({ priority }: { priority: TaskPriority }) {
   return (
     <Badge variant={priority === "urgent" ? "destructive" : "outline"} className={cn(priority === "high" && "border-primary text-primary")}>
       {priorityLabel(priority)}
+    </Badge>
+  )
+}
+
+/** The "Reallocate" tag: NotesBuddy was unsure who should own the task, so the Project Manager decides. */
+export function ReallocateBadge({ className }: { className?: string }) {
+  return (
+    <Badge variant="outline" className={cn("border-chart-4 bg-chart-4/15 text-foreground", className)} data-testid="reallocate-badge">
+      <ShuffleIcon /> Reallocate
     </Badge>
   )
 }

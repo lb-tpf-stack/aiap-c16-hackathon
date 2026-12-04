@@ -18,7 +18,6 @@ const ALL_PERMISSIONS: Permission[] = [
   "manage_objectives",
   "manage_members",
   "manage_roles",
-  "review_actions",
 ]
 
 export default async function ProjectLayout({ children, params }: LayoutProps<"/p/[projectId]">) {
@@ -60,11 +59,14 @@ export default async function ProjectLayout({ children, params }: LayoutProps<"/
   memberList.sort((a, b) => (a.display_name ?? a.email).localeCompare(b.display_name ?? b.email))
 
   const myRole = memberList.find((m) => m.id === user.id)?.role
-  const permissions: Permission[] = isOrgOwner || myRole?.is_admin ? ALL_PERMISSIONS : ((myRole?.permissions ?? []) as Permission[])
-
-  const { count: pendingReviews } = permissions.includes("review_actions")
-    ? await supabase.from("meeting_actions").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "pending")
-    : { count: 0 }
+  // The Organisation Owner gets only what their project role (Viewer by default) allows.
+  const permissions: Permission[] = myRole?.is_admin
+    ? ALL_PERMISSIONS
+    : myRole
+      ? (myRole.permissions as Permission[])
+      : isOrgOwner
+        ? ["view"]
+        : []
 
   const data: ProjectData = {
     project: project as Project,
@@ -76,7 +78,6 @@ export default async function ProjectLayout({ children, params }: LayoutProps<"/
     roles: (roles as ProjectRole[]) ?? [],
     objectives: (objectives as Objective[]) ?? [],
     milestones: (milestones as Milestone[]) ?? [],
-    pendingReviews: pendingReviews ?? 0,
   }
 
   return (

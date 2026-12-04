@@ -62,7 +62,7 @@ export function NewTaskDialog({ open, onOpenChange, defaultMilestoneId }: { open
           </DialogHeader>
           {milestones.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              This project has no milestones yet. {can("manage_objectives") ? "Create an objective and a milestone first, under Objectives & Alignment." : "Ask a Lead or Project Admin to add one."}
+              This project has no milestones yet. {can("manage_objectives") ? "Create an objective and a milestone first, under Objectives & Alignment." : "Ask your Project Manager to add one."}
             </p>
           ) : (
             <>
