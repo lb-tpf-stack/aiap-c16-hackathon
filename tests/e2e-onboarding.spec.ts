@@ -126,6 +126,14 @@ test("someone who signs up from an invite is sent back to it, not asked to creat
   await ctx.close()
 })
 
+test("a confirmation link that fails to sign in keeps the invitation as the next page", async ({ page }) => {
+  const next = "/invite/00000000-0000-0000-0000-000000000000"
+  await page.goto(`/auth/callback?code=not-a-real-code&next=${encodeURIComponent(next)}`)
+  await expect(page).toHaveURL(/\/login\?/)
+  expect(new URL(page.url()).searchParams.get("next")).toBe(next)
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+})
+
 test("organisation owner → Project Manager → employee, end to end", async ({ browser }) => {
   const ownerEmail = uniqueEmail("owner")
   const adminEmail = uniqueEmail("admin")

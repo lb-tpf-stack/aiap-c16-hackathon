@@ -38,7 +38,9 @@ export function LoginForm() {
   const [name, setName] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(params.get("error"))
-  const [info, setInfo] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(
+    params.get("confirmed") ? "Your email is confirmed. Sign in to continue." : null,
+  )
 
   const callback = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
 
