@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: { default: "Nudge", template: "%s · Nudge" },
+  title: { default: "Proddle", template: "%s · Proddle" },
   description: "Task management for distributed teams: clear owners, time-zone aware deadlines, blockers and goals.",
 }
 

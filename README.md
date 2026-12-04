@@ -1,4 +1,4 @@
-# Nudge
+# Proddle
 
 Task management for geographically distributed teams working toward a shared objective.
 Built for the AIAP C16 Hackathon with Next.js (App Router), shadcn/ui (`dashboard-01`), Supabase (Postgres, Auth, Row-Level Security, Realtime) and Tailwind CSS.
@@ -7,7 +7,7 @@ Built for the AIAP C16 Hackathon with Next.js (App Router), shadcn/ui (`dashboar
 
 ## What it does
 
-| Feature | How Nudge does it |
+| Feature | How Proddle does it |
 | --- | --- |
 | Organisations, projects, roles | An organisation owner signs up, creates projects and invites a **Project Admin** per project. Project Admins invite employees and assign roles. Default roles: Project Admin (locked), Lead, Contributor, Viewer; Project Admins can create more from 10 permissions. One person belongs to one organisation, and can be on many projects. Invites expire after 7 days. |
 | 1. Clear ownership | Every task has one owner, a status (Backlog, To Do, In Progress, Blocked, In Review, Done), a priority, and audit fields (`created_by`, `updated_by`, `updated_at`). The database rejects an active task with no owner. Unassigned filter and owner avatars everywhere. |
@@ -57,16 +57,18 @@ npx supabase status -o env    # copy API_URL, ANON_KEY, SERVICE_ROLE_KEY into .e
 npm run dev                   # http://localhost:3000
 ```
 
-Seeded accounts (password `NudgeDemo2026!`, all fictional):
+Seeded accounts (password `ProddleDemo2026!`, all fictional):
 
 | Email | Role | Time zone |
 | --- | --- | --- |
-| amelia@nudge.test | Organisation owner, Project Admin | Europe/London |
-| marcus@nudge.test | Project Admin | America/New_York |
-| priya@nudge.test | Lead | Asia/Kolkata |
-| kenji@nudge.test | Contributor | Asia/Tokyo |
-| lucas@nudge.test | Viewer | America/Sao_Paulo |
+| amelia@proddle.test | Organisation owner, Project Admin | Europe/London |
+| marcus@proddle.test | Project Admin | America/New_York |
+| priya@proddle.test | Lead | Asia/Kolkata |
+| kenji@proddle.test | Contributor | Asia/Tokyo |
+| lucas@proddle.test | Viewer | America/Sao_Paulo |
 | zoe@northwind.test | Owner of a different organisation (isolation checks) | Australia/Sydney |
+
+The app was renamed from Nudge to Proddle on 4 Dec 2026. A database seeded before then still has the old `@nudge.test` accounts and password; run `supabase/scripts/rename-demo-accounts-to-proddle.sql` once in the Supabase SQL Editor to switch them to the names above.
 
 Local auth emails (magic links) land in Mailpit at http://127.0.0.1:54324.
 

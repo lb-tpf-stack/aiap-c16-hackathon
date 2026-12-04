@@ -1,4 +1,4 @@
--- Nudge: initial schema
+-- Proddle: initial schema
 -- Multi-tenant task management for distributed teams.
 -- Organisation -> Projects -> Objectives -> Milestones -> Tasks.
 -- All timestamps are timestamptz (stored as UTC).

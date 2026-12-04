@@ -1,6 +1,6 @@
--- Nudge seed data: fictional distributed team across London, New York, Bengaluru, Tokyo and Sao Paulo,
+-- Proddle seed data: fictional distributed team across London, New York, Bengaluru, Tokyo and Sao Paulo,
 -- plus a second organisation used to prove tenant isolation.
--- Every seeded user's password is: NudgeDemo2026!
+-- Every seeded user's password is: ProddleDemo2026!
 -- Due dates are relative to now() so overdue / due-soon states always show.
 
 -- ---------------------------------------------------------------------------
@@ -12,11 +12,11 @@ declare
 begin
   for u in
     select * from (values
-      ('11111111-1111-4111-8111-111111111111'::uuid, 'amelia@nudge.test', 'Amelia Clarke',  'Europe/London'),
-      ('22222222-2222-4222-8222-222222222222'::uuid, 'marcus@nudge.test', 'Marcus Reed',    'America/New_York'),
-      ('33333333-3333-4333-8333-333333333333'::uuid, 'priya@nudge.test',  'Priya Nair',     'Asia/Kolkata'),
-      ('44444444-4444-4444-8444-444444444444'::uuid, 'kenji@nudge.test',  'Kenji Watanabe', 'Asia/Tokyo'),
-      ('55555555-5555-4555-8555-555555555555'::uuid, 'lucas@nudge.test',  'Lucas Silva',    'America/Sao_Paulo'),
+      ('11111111-1111-4111-8111-111111111111'::uuid, 'amelia@proddle.test', 'Amelia Clarke',  'Europe/London'),
+      ('22222222-2222-4222-8222-222222222222'::uuid, 'marcus@proddle.test', 'Marcus Reed',    'America/New_York'),
+      ('33333333-3333-4333-8333-333333333333'::uuid, 'priya@proddle.test',  'Priya Nair',     'Asia/Kolkata'),
+      ('44444444-4444-4444-8444-444444444444'::uuid, 'kenji@proddle.test',  'Kenji Watanabe', 'Asia/Tokyo'),
+      ('55555555-5555-4555-8555-555555555555'::uuid, 'lucas@proddle.test',  'Lucas Silva',    'America/Sao_Paulo'),
       ('66666666-6666-4666-8666-666666666666'::uuid, 'zoe@northwind.test','Zoe Hart',       'Australia/Sydney')
     ) as t(id, email, name, tz)
   loop
@@ -26,7 +26,7 @@ begin
       confirmation_token, recovery_token, email_change_token_new, email_change
     ) values (
       '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-      extensions.crypt('NudgeDemo2026!', extensions.gen_salt('bf')), now(),
+      extensions.crypt('ProddleDemo2026!', extensions.gen_salt('bf')), now(),
       '{"provider":"email","providers":["email"]}', jsonb_build_object('display_name', u.name),
       now(), now(), '', '', '', ''
     );
@@ -86,7 +86,7 @@ begin
 
   -- A pending invitation, so the Members page shows one.
   insert into public.invitations (org_id, project_id, role_id, email, invited_by)
-  values (org, proj, r_qa, 'nadia@nudge.test', marcus);
+  values (org, proj, r_qa, 'nadia@proddle.test', marcus);
 
   -- ---------------------------------------------------------------------
   -- Objectives -> milestones

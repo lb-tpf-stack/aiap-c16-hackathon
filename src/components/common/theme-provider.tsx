@@ -11,7 +11,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       themes={THEMES.map((t) => t.id)}
       defaultTheme={DEFAULT_THEME}
       enableSystem={false}
-      storageKey="nudge-theme"
+      storageKey="proddle-theme"
       disableTransitionOnChange
     >
       {children}

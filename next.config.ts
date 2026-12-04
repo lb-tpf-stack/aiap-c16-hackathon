@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Every page in Nudge is per-user (auth cookies + RLS), so pages render dynamically per request.
+  // Every page in Proddle is per-user (auth cookies + RLS), so pages render dynamically per request.
   cacheComponents: false,
   turbopack: {
     rules: {

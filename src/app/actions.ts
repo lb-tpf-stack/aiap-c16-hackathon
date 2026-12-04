@@ -26,8 +26,8 @@ export async function createInvite(projectId: string, email: string, roleId: str
   const p = Array.isArray(preview) ? preview[0] : preview
   const result = await sendEmail({
     to: email.trim().toLowerCase(),
-    subject: `You're invited to ${p?.project_name ?? "a project"} on Nudge`,
-    heading: `Join ${p?.project_name ?? "your team"} on Nudge`,
+    subject: `You're invited to ${p?.project_name ?? "a project"} on Proddle`,
+    heading: `Join ${p?.project_name ?? "your team"} on Proddle`,
     body: `${p?.invited_by_name ?? "A teammate"} invited you to ${p?.project_name ?? "a project"} at ${p?.org_name ?? "their organisation"} as ${p?.role_name ?? "a member"}. The link expires in 7 days.`,
     ctaLabel: "Accept invitation",
     ctaUrl: link,
