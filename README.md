@@ -3,18 +3,31 @@
 Task management for geographically distributed teams working toward a shared objective.
 Built for the AIAP C16 Hackathon with Next.js (App Router), shadcn/ui (`dashboard-01`), Supabase (Postgres, Auth, Row-Level Security, Realtime) and Tailwind CSS.
 
+Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
+
+> **Roles are changing.** On 4 Dec 2026 Ankur decided on a new role model (Organisation Owner, Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development) and role-based NotesBuddy allocation. That change is **planned, not yet built**: this README describes the app as it works today. See [docs/roles-and-permissions.md](docs/roles-and-permissions.md).
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [README.md](README.md) | What Proddle does today, how to run, test and deploy it |
+| [docs/roles-and-permissions.md](docs/roles-and-permissions.md) | Roles built today and the planned new role model |
+| [docs/notesbuddy.md](docs/notesbuddy.md) | NotesBuddy today, planned role-based allocation and "Reallocate" |
+| [docs/decisions.md](docs/decisions.md) | Log of product decisions and whether each is built |
+
 - Four colour themes from tweakcn: ResolveAI App (`cmmchk1by000004kwag9rfifg`, default), NLAN (`cmli80zt6000004l757xqgizs`), Zen Inspired (`cmlm03etv000204lh15608kec`) and Tokyo Night (`cmv460rwn000104l7045b3563`, dark). The 4-way switch at the top right of every page changes theme, and the browser remembers the choice. Themes are defined in `src/app/globals.css` and listed in `src/lib/themes.ts`.
 
 ## What it does
 
 | Feature | How Proddle does it |
 | --- | --- |
-| Organisations, projects, roles | An organisation owner signs up, creates projects and invites a **Project Admin** per project. Project Admins invite employees and assign roles. Default roles: Project Admin (locked), Lead, Contributor, Viewer; Project Admins can create more from 10 permissions. One person belongs to one organisation, and can be on many projects. Invites expire after 7 days. |
+| Organisations, projects, roles | An organisation owner signs up, creates projects and invites a **Project Admin** per project. Project Admins invite employees and assign roles. Default roles: Project Admin (locked), Lead, Contributor, Viewer; Project Admins can create more from 10 permissions. One person belongs to one organisation, and can be on many projects. Invites expire after 7 days. *Planned (not built): new roles replace these; see [docs/roles-and-permissions.md](docs/roles-and-permissions.md).* |
 | 1. Clear ownership | Every task has one owner, a status (Backlog, To Do, In Progress, Blocked, In Review, Done), a priority, and audit fields (`created_by`, `updated_by`, `updated_at`). The database rejects an active task with no owner. Unassigned filter and owner avatars everywhere. |
 | 2. Time-zone aware dates | All timestamps are `timestamptz` (UTC). Each profile stores an IANA time zone, auto-detected at onboarding with manual override. Due dates show in the viewer's zone, with a tooltip and drawer line for the owner's local time. Overdue and due-within-48h badges. A "Team time" card shows everyone's local time. |
 | 3. Dependencies and blockers | Tasks declare `blocked_by` tasks (same project, cycles rejected). Blocked status needs a reason. The database refuses Done while upstream blockers are open, and the UI disables Done with an explanation. Blocked flags in lists, a Blocked Items view and a "Blocked / Needs attention" card. |
 | 4. Activity feed and @mentions | A slide-over task drawer shows a chronological activity log written by database triggers (status, owner, priority, due date, title, milestone and dependency changes) plus threaded comments. `@` autocompletes project members, stores structured mentions, creates in-app notifications (live badge and inbox via Realtime) and emails them when Resend is configured. |
-| NotesBuddy (meeting notes) | Paste a transcript or upload a `.txt` / `.vtt` file. Claude (Opus 5.5 by default) writes a summary, the decisions made and suggested actions with an owner, due date, milestone and priority. Each suggested action waits for a **Project Admin** (or a role given the *Review meeting actions* permission) to edit, approve or reject it. Approved actions become unowned Backlog tasks on a milestone, so members can assign or take them. Reviewers get an in-app notification (and email when Resend is set up). Long transcripts are split into parts. Assumes everyone consented to the recording. |
+| NotesBuddy (meeting notes) | Paste a transcript or upload a `.txt` / `.vtt` file. Claude (Opus 5.5 by default) writes a summary, the decisions made and suggested actions with an owner, due date, milestone and priority. Each suggested action waits for a **Project Admin** (or a role given the *Review meeting actions* permission) to edit, approve or reject it. Approved actions become unowned Backlog tasks on a milestone, so members can assign or take them. Reviewers get an in-app notification (and email when Resend is set up). Long transcripts are split into parts. Assumes everyone consented to the recording. *Planned (not built): actions are allocated automatically by team role, balanced equally; doubtful ones go to the Project Manager tagged "Reallocate". See [docs/notesbuddy.md](docs/notesbuddy.md).* |
 | 5. Goal hierarchy | Objectives → Milestones → Tasks. Every task belongs to a milestone. Progress bars on milestones and objectives are calculated from task status and update live. Dedicated Objectives & Alignment view. |
 
 ## Project structure
@@ -22,6 +35,8 @@ Built for the AIAP C16 Hackathon with Next.js (App Router), shadcn/ui (`dashboar
 ```
 supabase/
   migrations/001_initial_schema.sql  tables, enums, RLS policies, triggers, RPCs, Realtime publication
+  migrations/002_notesbuddy.sql      NotesBuddy meetings, suggested actions, review permission
+  scripts/                           one-off SQL for the live database (Nudge -> Proddle demo logins)
   seed.sql                           fictional team: London, New York, Bengaluru (Kolkata zone), Tokyo, Sao Paulo + a 2nd org
   config.jsonc                       local Supabase CLI config
 src/
@@ -42,6 +57,7 @@ src/
     ui/                              shadcn components (base-ui)
   lib/                               supabase clients, time-zone helpers, types, email
 tests/                               Playwright: database rules + browser end-to-end
+docs/                                roles and permissions, NotesBuddy, decision log
 .github/workflows/ci.yml             lint, build, local Supabase, full test suite
 ```
 
