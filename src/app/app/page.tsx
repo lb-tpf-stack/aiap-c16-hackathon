@@ -27,7 +27,7 @@ export default async function AppHome() {
         <CardHeader>
           <CardTitle>No projects yet</CardTitle>
           <CardDescription>
-            You are in an organisation but not on any project. Ask your Project Admin to invite you, then open the link in the email.
+            You are in an organisation but not on any project. Ask your Project Manager to invite you, then open the link in the email.
           </CardDescription>
           <form action="/auth/signout" method="post" className="pt-2">
             <Button variant="outline" type="submit">Sign out</Button>

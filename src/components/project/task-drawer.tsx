@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js"
 
 import { deliverPendingEmails } from "@/app/actions"
-import { BlockedFlag, DueBadge, StatusBadge } from "@/components/project/badges"
+import { BlockedFlag, DueBadge, ReallocateBadge, StatusBadge } from "@/components/project/badges"
 import { OwnerSelect, PrioritySelect, StatusSelect } from "@/components/project/inline-selects"
 import { MentionComposer } from "@/components/project/mention-composer"
 import { friendlyError, useProject } from "@/components/project/project-context"
@@ -44,7 +44,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
 
 function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
   const p = useProject()
-  const { viewerTz, memberById, updateTask, canEditTask, can, tasks, deps, objectives, milestones, addDependency, removeDependency, deleteTask } = p
+  const { viewerTz, memberById, updateTask, canEditTask, can, me, tasks, deps, objectives, milestones, addDependency, removeDependency, deleteTask } = p
   const supabase = getSupabaseBrowser()
   const editable = canEditTask(task)
   const [title, setTitle] = useState(task.title)
@@ -132,7 +132,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
       case "dependency_removed":
         return `removed blocker "${d.title}"`
       case "created_from_meeting":
-        return `approved this action from meeting "${d.meeting_title}" (NotesBuddy)`
+        return `created this from meeting "${d.meeting_title}" (NotesBuddy)${d.reason ? `: ${d.reason}` : ""}`
       default:
         return a.kind.replace(/_/g, " ")
     }
@@ -166,11 +166,30 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
           </div>
         )}
 
+        {task.needs_reallocation && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="reallocate-banner">
+            <ReallocateBadge />
+            <p className="min-w-0 flex-1">NotesBuddy was not sure who should own this. The Project Manager should pick an owner.</p>
+            {can("assign_tasks") && (
+              <Button size="sm" variant="outline" onClick={() => void updateTask(task.id, { needs_reallocation: false })}>
+                Keep with me
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
           <Label>Status</Label>
           <StatusSelect task={task} size="default" />
           <Label>Owner</Label>
-          <OwnerSelect task={task} size="default" />
+          <div className="flex flex-wrap items-center gap-2">
+            <OwnerSelect task={task} size="default" />
+            {task.owner_id === me.id && task.status !== "done" && (
+              <Button size="sm" variant="ghost" onClick={() => void updateTask(task.id, { owner_id: null })}>
+                Unassign me
+              </Button>
+            )}
+          </div>
           <Label>Priority</Label>
           <PrioritySelect task={task} size="default" />
           <Label htmlFor="td_due">Due ({viewerTz.split("/").pop()?.replace(/_/g, " ")})</Label>

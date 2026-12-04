@@ -4,7 +4,7 @@ import { PlusIcon, SearchIcon } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useMemo, useState } from "react"
 
-import { BlockedFlag, DueBadge, OwnerChip } from "@/components/project/badges"
+import { BlockedFlag, DueBadge, OwnerChip, ReallocateBadge } from "@/components/project/badges"
 import { OwnerSelect, PrioritySelect, StatusSelect } from "@/components/project/inline-selects"
 import { NewTaskDialog } from "@/components/project/new-task-dialog"
 import { useProject } from "@/components/project/project-context"
@@ -42,7 +42,7 @@ export function TaskTable({ preset, emptyText = "No tasks match these filters." 
     const ownerFilter = preset?.ownerId ?? owner
     const needle = q.trim().toLowerCase()
     return tasks
-      .filter((t) => (ownerFilter === "all" ? true : ownerFilter === "unassigned" ? !t.owner_id : t.owner_id === ownerFilter))
+      .filter((t) => (ownerFilter === "all" ? true : ownerFilter === "unassigned" ? !t.owner_id : ownerFilter === "reallocate" ? t.needs_reallocation : t.owner_id === ownerFilter))
       .filter((t) => (status === "all" ? true : status === "open" ? t.status !== "done" : t.status === status))
       .filter((t) => (objective === "all" ? true : objectiveOf(t)?.id === objective))
       .filter((t) => (blocked === "all" ? true : blocked === "blocked" ? isBlocked(t) : !isBlocked(t)))
@@ -74,6 +74,7 @@ export function TaskTable({ preset, emptyText = "No tasks match these filters." 
           <NativeSelect aria-label="Filter by owner" value={owner} onChange={(e) => setOwner(e.target.value)}>
             <NativeSelectOption value="all">All owners</NativeSelectOption>
             <NativeSelectOption value="unassigned">Unassigned</NativeSelectOption>
+            <NativeSelectOption value="reallocate">Needs reallocation</NativeSelectOption>
             <NativeSelectOption value={me.id}>Me</NativeSelectOption>
             {members
               .filter((m) => m.id !== me.id)
@@ -148,7 +149,7 @@ export function TaskTable({ preset, emptyText = "No tasks match these filters." 
                 <TableCell className="max-w-96">
                   <button type="button" className="flex flex-col items-start gap-0.5 text-left" onClick={() => openTask(t)}>
                     <span className="flex items-center gap-2 font-medium hover:text-primary hover:underline">
-                      {t.title} <BlockedFlag task={t} />
+                      {t.title} <BlockedFlag task={t} /> {t.needs_reallocation && <ReallocateBadge />}
                     </span>
                     <span className="text-xs text-muted-foreground">{milestoneOf(t)?.title}</span>
                   </button>
