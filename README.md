@@ -5,15 +5,15 @@ Built for the AIAP C16 Hackathon with Next.js (App Router), shadcn/ui (`dashboar
 
 Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 
-> **Roles are changing.** On 4 Dec 2026 Ankur decided on a new role model (Organisation Owner, Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development) and role-based NotesBuddy allocation. That change is **planned, not yet built**: this README describes the app as it works today. See [docs/roles-and-permissions.md](docs/roles-and-permissions.md).
+> **Roles are changing.** The new role model (Organisation Owner, Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development) and NotesBuddy's automatic allocation by role are built in [PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4), **not merged yet**. This README describes Proddle with PR #4 merged. Until it is merged and `supabase/scripts/roles-and-allocation-setup-hosted.sql` is run on the live database, https://proddle.vercel.app keeps the old roles (Project Admin, Lead, Contributor, Viewer) and the review-and-approve NotesBuddy flow.
 
 ## Documentation
 
 | Document | What it covers |
 | --- | --- |
 | [README.md](README.md) | What Proddle does today, how to run, test and deploy it |
-| [docs/roles-and-permissions.md](docs/roles-and-permissions.md) | Roles built today and the planned new role model |
-| [docs/notesbuddy.md](docs/notesbuddy.md) | NotesBuddy today, planned role-based allocation and "Reallocate" |
+| [docs/roles-and-permissions.md](docs/roles-and-permissions.md) | The seven roles, rules and permission matrix, and the old roles they replace |
+| [docs/notesbuddy.md](docs/notesbuddy.md) | NotesBuddy, automatic allocation by role and the "Reallocate" tag |
 | [docs/decisions.md](docs/decisions.md) | Log of product decisions and whether each is built |
 
 - Four colour themes from tweakcn: ResolveAI App (`cmmchk1by000004kwag9rfifg`, default), NLAN (`cmli80zt6000004l757xqgizs`), Zen Inspired (`cmlm03etv000204lh15608kec`) and Tokyo Night (`cmv460rwn000104l7045b3563`, dark). The 4-way switch at the top right of every page changes theme, and the browser remembers the choice. Themes are defined in `src/app/globals.css` and listed in `src/lib/themes.ts`.
@@ -22,12 +22,12 @@ Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 
 | Feature | How Proddle does it |
 | --- | --- |
-| Organisations, projects, roles | An organisation owner signs up, creates projects and invites a **Project Admin** per project. Project Admins invite employees and assign roles. Default roles: Project Admin (locked), Lead, Contributor, Viewer; Project Admins can create more from 10 permissions. One person belongs to one organisation, and can be on many projects. Invites expire after 7 days. *Planned (not built): new roles replace these; see [docs/roles-and-permissions.md](docs/roles-and-permissions.md).* |
+| Organisations, projects, roles | An Organisation Owner signs up and creates projects; Project Managers can create projects too. Each project has a **Project Manager** (invites people, adds custom roles, allocates and reassigns work) and team roles: **AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development**. One role per person per project. The Organisation Owner sees every project, is added to each as **Viewer**, and alone can delete a project or the organisation. Team members see only their own projects, create tasks, move their own tasks to Done and can unassign themselves; only the Project Manager reassigns. One organisation per person; invites expire after 7 days. Details: [docs/roles-and-permissions.md](docs/roles-and-permissions.md). |
 | 1. Clear ownership | Every task has one owner, a status (Backlog, To Do, In Progress, Blocked, In Review, Done), a priority, and audit fields (`created_by`, `updated_by`, `updated_at`). The database rejects an active task with no owner. Unassigned filter and owner avatars everywhere. |
 | 2. Time-zone aware dates | All timestamps are `timestamptz` (UTC). Each profile stores an IANA time zone, auto-detected at onboarding with manual override. Due dates show in the viewer's zone, with a tooltip and drawer line for the owner's local time. Overdue and due-within-48h badges. A "Team time" card shows everyone's local time. |
 | 3. Dependencies and blockers | Tasks declare `blocked_by` tasks (same project, cycles rejected). Blocked status needs a reason. The database refuses Done while upstream blockers are open, and the UI disables Done with an explanation. Blocked flags in lists, a Blocked Items view and a "Blocked / Needs attention" card. |
 | 4. Activity feed and @mentions | A slide-over task drawer shows a chronological activity log written by database triggers (status, owner, priority, due date, title, milestone and dependency changes) plus threaded comments. `@` autocompletes project members, stores structured mentions, creates in-app notifications (live badge and inbox via Realtime) and emails them when Resend is configured. |
-| NotesBuddy (meeting notes) | Paste a transcript or upload a `.txt` / `.vtt` file. Claude (Opus 5.5 by default) writes a summary, the decisions made and suggested actions with an owner, due date, milestone and priority. Each suggested action waits for a **Project Admin** (or a role given the *Review meeting actions* permission) to edit, approve or reject it. Approved actions become unowned Backlog tasks on a milestone, so members can assign or take them. Reviewers get an in-app notification (and email when Resend is set up). Long transcripts are split into parts. Assumes everyone consented to the recording. *Planned (not built): actions are allocated automatically by team role, balanced equally; doubtful ones go to the Project Manager tagged "Reallocate". See [docs/notesbuddy.md](docs/notesbuddy.md).* |
+| NotesBuddy (meeting notes) | Paste a transcript or upload a `.txt` / `.vtt` file. Claude (Opus 5.5 by default) writes a summary, the decisions made and the actions, each with the role it needs. Every action becomes a To Do task straight away, allocated to the person named in the meeting, else the least-busy member with the needed role, else the Project Manager in Backlog tagged **Reallocate** (badge, filter, sidebar count; reassigning clears it). Long transcripts are split into parts. Assumes everyone consented to the recording. Details: [docs/notesbuddy.md](docs/notesbuddy.md). |
 | 5. Goal hierarchy | Objectives → Milestones → Tasks. Every task belongs to a milestone. Progress bars on milestones and objectives are calculated from task status and update live. Dedicated Objectives & Alignment view. |
 
 ## Project structure
@@ -35,9 +35,10 @@ Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 ```
 supabase/
   migrations/001_initial_schema.sql  tables, enums, RLS policies, triggers, RPCs, Realtime publication
-  migrations/002_notesbuddy.sql      NotesBuddy meetings, suggested actions, review permission
-  scripts/                           one-off SQL for the live database (Nudge -> Proddle demo logins)
-  seed.sql                           fictional team: London, New York, Bengaluru (Kolkata zone), Tokyo, Sao Paulo + a 2nd org
+  migrations/002_notesbuddy.sql      NotesBuddy meetings and actions
+  migrations/003_roles_and_auto_allocation.sql  new roles, owner-as-Viewer, delete organisation, NotesBuddy auto-allocation
+  scripts/                           one-off SQL for the live database (Proddle demo logins; roles and allocation setup)
+  seed.sql                           fictional teams: Atlas Launch and Pulse Analytics (Lumen Labs) + a 2nd org
   config.jsonc                       local Supabase CLI config
 src/
   proxy.ts                           refreshes the Supabase session cookie, guards app routes
@@ -45,7 +46,7 @@ src/
     login/  auth/callback  auth/confirm  auth/signout
     onboarding/                      display name + time zone, then create organisation
     invite/[token]/                  invitation preview and accept
-    org/                             organisation owner: projects and Project Admin invites
+    org/                             Organisation Owner: projects, Project Manager invites, delete project or organisation
     settings/                        profile and time zone
     p/[projectId]/                   project workspace (dashboard-01 sidebar layout)
       page.tsx (Overview)  my-tasks/  tasks/  objectives/  blocked/  notifications/  members/
@@ -73,16 +74,24 @@ npx supabase status -o env    # copy API_URL, ANON_KEY, SERVICE_ROLE_KEY into .e
 npm run dev                   # http://localhost:3000
 ```
 
-Seeded accounts (password `ProddleDemo2026!`, all fictional):
+Seeded accounts (password `ProddleDemo2026!`, all fictional). Roles shown are after PR #4:
 
 | Email | Role | Time zone |
 | --- | --- | --- |
-| amelia@proddle.test | Organisation owner, Project Admin | Europe/London |
-| marcus@proddle.test | Project Admin | America/New_York |
-| priya@proddle.test | Lead | Asia/Kolkata |
-| kenji@proddle.test | Contributor | Asia/Tokyo |
-| lucas@proddle.test | Viewer | America/Sao_Paulo |
+| amelia@proddle.test | Organisation Owner (Viewer on every project) | Europe/London |
+| marcus@proddle.test | Project Manager, Atlas Launch | America/New_York |
+| priya@proddle.test | Business Analyst, Atlas Launch | Asia/Kolkata |
+| kenji@proddle.test | Backend Developer, Atlas Launch | Asia/Tokyo |
+| lucas@proddle.test | AI & Frontend Developer, Atlas Launch | America/Sao_Paulo |
+| daniel@proddle.test | Project Manager, Pulse Analytics | Africa/Lagos |
+| mei@proddle.test | AI & Frontend Developer, Pulse Analytics | Asia/Singapore |
+| tom@proddle.test | Backend Developer, Pulse Analytics | Europe/Berlin |
+| aisha@proddle.test | QA/Tester, Pulse Analytics | Asia/Karachi |
+| omar@proddle.test | Business Analyst, Pulse Analytics | Asia/Dubai |
+| sofia@proddle.test | Research & Development, Pulse Analytics | Europe/Madrid |
 | zoe@northwind.test | Owner of a different organisation (isolation checks) | Australia/Sydney |
+
+Atlas Launch also has a pending invite for nadia@proddle.test as QA/Tester. Pulse Analytics has a processed "Pulse sprint planning" meeting that shows all three NotesBuddy allocation paths.
 
 The app was renamed from Nudge to Proddle on 4 Dec 2026. A database seeded before then still has the old `@nudge.test` accounts and password; run `supabase/scripts/rename-demo-accounts-to-proddle.sql` once in the Supabase SQL Editor to switch them to the names above.
 
@@ -92,11 +101,11 @@ Local auth emails (magic links) land in Mailpit at http://127.0.0.1:54324.
 
 ```bash
 npm run build && npm run lint
-npx playwright test --trace off    # resets the local DB, starts `npm start` if needed, runs 28 tests
+npx playwright test --trace off    # resets the local DB, starts `npm start` if needed, runs 34 tests
 ```
 
 `tests/db-rules.spec.ts` checks RLS and database rules through the Supabase API (tenant isolation, one organisation per person, owner required, blocked reason, Done guard, cycles, permissions, mentions).
-`tests/e2e-*.spec.ts` drive the real app in Chromium: owner sign-up → organisation → project → Project Admin invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Viewer read-only; theme switch and input visibility in all four themes; NotesBuddy upload, review permissions, approve-to-Backlog and failure handling.
+`tests/e2e-*.spec.ts` drive the real app in Chromium: owner sign-up → organisation → project → Project Manager invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Organisation Owner as Viewer; theme switch and input visibility in all four themes; NotesBuddy upload, automatic allocation by role, Reallocate and failure handling.
 
 NotesBuddy tests never call the real Anthropic API: Playwright starts `tests/fake-anthropic.mjs` on port 4010 and runs the app with `ANTHROPIC_BASE_URL=http://127.0.0.1:4010`. If you start the server yourself before running tests, start it the same way: `ANTHROPIC_BASE_URL=http://127.0.0.1:4010 ANTHROPIC_API_KEY=test-key npm start` (and `node tests/fake-anthropic.mjs`).
 
@@ -151,11 +160,20 @@ Set `RESEND_API_KEY` and `EMAIL_FROM`. `EMAIL_FROM` must use a domain verified i
 
 ## NotesBuddy (AI meeting notes)
 
-1. Apply the new migration to the hosted database: `npx supabase db push --remote` (it adds `supabase/migrations/002_notesbuddy.sql`).
-2. Create an API key at console.anthropic.com and add it in Vercel as `ANTHROPIC_API_KEY` (Production and Preview), then redeploy. Never paste the key into chat or commit it.
-3. Optional: `NOTESBUDDY_MODEL=claude-haiku-5-5` switches from Claude Opus 5.5 to the much cheaper Haiku 5.5.
+1. Create an API key at console.anthropic.com and add it in Vercel as `ANTHROPIC_API_KEY` (Production and Preview), then redeploy. Never paste the key into chat or commit it.
+2. Optional: `NOTESBUDDY_MODEL=claude-haiku-5-5` switches from Claude Opus 5.5 to the much cheaper Haiku 5.5.
 
 Without the key, NotesBuddy saves the transcript and shows "NotesBuddy is not set up yet" with a retry button.
+
+## Updating the live database
+
+Each migration must be applied to the hosted Supabase project, either with `npx supabase db push --remote` or by pasting a one-off script into the Supabase SQL Editor and running it once:
+
+| Change | Script | Status |
+| --- | --- | --- |
+| NotesBuddy (migration 002) | `supabase/migrations/002_notesbuddy.sql` | Applied |
+| Demo logins renamed to `@proddle.test` | `supabase/scripts/rename-demo-accounts-to-proddle.sql` | Run 4 Dec 2026 |
+| New roles and NotesBuddy auto-allocation (migration 003, PR #4) | `supabase/scripts/roles-and-allocation-setup-hosted.sql` (migration + new demo users + Pulse Analytics) | Not run yet; run once **before** the PR #4 deploy goes live |
 
 ## Known limits
 
