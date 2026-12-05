@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { pendingInvitePath } from "@/lib/invite-next"
 import { getSupabaseServer } from "@/lib/supabase/server"
 
 /** Sends each person to the right place after sign-in. */
@@ -13,8 +14,12 @@ export default async function AppHome() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/login")
 
-  const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", user.id).single()
-  const { data: membership } = await supabase.from("organization_members").select("org_id, role").eq("user_id", user.id).maybeSingle()
+  const [{ data: profile, error: profileError }, { data: membership, error: memberError }] = await Promise.all([
+    supabase.from("profiles").select("timezone").eq("id", user.id).maybeSingle(),
+    supabase.from("organization_members").select("org_id, role").eq("user_id", user.id).maybeSingle(),
+  ])
+  if (profileError || memberError) throw new Error((profileError ?? memberError)!.message)
+  if (!membership && profile?.timezone && pendingInvitePath(user)) redirect(pendingInvitePath(user)!)
   if (!profile?.timezone || !membership) redirect("/onboarding")
   if (membership.role === "owner") redirect("/org")
 

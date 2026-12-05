@@ -12,7 +12,8 @@ export default async function OrgPage() {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/login")
-  const { data: membership } = await supabase.from("organization_members").select("org_id, role").eq("user_id", user.id).maybeSingle()
+  const { data: membership, error: memberError } = await supabase.from("organization_members").select("org_id, role").eq("user_id", user.id).maybeSingle()
+  if (memberError) throw new Error(memberError.message)
   if (!membership) redirect("/onboarding")
   if (membership.role !== "owner") redirect("/app")
 

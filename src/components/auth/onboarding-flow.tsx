@@ -35,10 +35,23 @@ export function OnboardingFlow(props: {
   async function createOrg(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
-    const { error } = await getSupabaseBrowser().rpc("create_organization", { p_name: orgName })
-    setBusy(false)
-    if (error) return toast.error(error.message)
-    toast.success("Organisation created")
+    const supabase = getSupabaseBrowser()
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    if (!session) {
+      setBusy(false)
+      toast.error("Your session has ended. Please sign in again.")
+      router.replace("/login?next=/onboarding")
+      return
+    }
+    const { error } = await supabase.rpc("create_organization", { p_name: orgName })
+    if (error && !/already belong to an organisation/i.test(error.message)) {
+      setBusy(false)
+      return toast.error(error.message)
+    }
+    // Created now, or by an earlier click: either way the owner's organisation exists, so go to it.
+    toast.success(error ? "You already have an organisation" : "Organisation created")
     router.replace("/org")
     router.refresh()
   }
