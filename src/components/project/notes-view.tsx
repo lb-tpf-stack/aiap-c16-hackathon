@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { createMeetingNotes, processMeeting } from "@/app/p/[projectId]/notes/actions"
 import { PriorityBadge, ReallocateBadge } from "@/components/project/badges"
 import { useProject } from "@/components/project/project-context"
+import { TaskDrawer } from "@/components/project/task-drawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -72,6 +73,13 @@ export function NotesView() {
 
   const selected = meetings?.find((m) => m.id === selectedId) ?? null
   const select = (id: string) => router.replace(`/p/${project.id}/notes?meeting=${id}`, { scroll: false })
+  // "Open task" shows the task drawer here, so closing it leaves the user on NotesBuddy.
+  const openTaskId = params.get("task")
+  const closeTask = () => {
+    const sp = new URLSearchParams(params.toString())
+    sp.delete("task")
+    router.replace(`/p/${project.id}/notes${sp.size ? `?${sp}` : ""}`, { scroll: false })
+  }
 
   return (
     <div className="grid gap-4">
@@ -143,6 +151,7 @@ export function NotesView() {
           select(id)
         }}
       />
+      <TaskDrawer taskId={openTaskId} onClose={closeTask} />
     </div>
   )
 }
@@ -311,7 +320,10 @@ function ActionRow({ action }: { action: MeetingAction }) {
         {action.suggested_due_at ? ` · Due ${formatInZone(action.suggested_due_at, viewerTz)}` : ""}
       </p>
       {action.task_id && (
-        <Link href={`/p/${project.id}/tasks?task=${action.task_id}`} className="text-xs font-medium text-primary hover:underline">
+        <Link
+          href={`/p/${project.id}/notes?meeting=${action.meeting_id}&task=${action.task_id}`}
+          scroll={false}
+          className="text-xs font-medium text-primary hover:underline">
           Open task
         </Link>
       )}

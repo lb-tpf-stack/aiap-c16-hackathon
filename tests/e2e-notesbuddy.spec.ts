@@ -68,6 +68,21 @@ test("the seeded meeting's actions were allocated by name or sent to the Project
   const drawer = page.getByTestId("task-drawer")
   await expect(drawer.getByTestId("reallocate-banner")).toBeVisible()
   await expect(drawer.getByText(/created this from meeting "Weekly launch sync"/)).toBeVisible()
+
+  // The drawer opens on top of NotesBuddy, and closing it leaves the user there (not on All Tasks).
+  await expect(page).toHaveURL(new RegExp(`/p/${projectId}/notes\\?meeting=${SEEDED_MEETING}&task=`))
+  await page.keyboard.press("Escape")
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`/p/${projectId}/notes\\?meeting=${SEEDED_MEETING}$`))
+  await expect(page.getByTestId("meeting-summary")).toContainText("beta submission")
+  await expect(runbookRow).toBeVisible()
+
+  // The drawer's close button does the same.
+  await runbookRow.getByRole("link", { name: "Open task" }).click()
+  await expect(drawer).toBeVisible()
+  await drawer.getByRole("button", { name: "Close" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`/p/${projectId}/notes\\?meeting=${SEEDED_MEETING}$`))
 })
 
 test("a team member uploads a .vtt transcript; NotesBuddy creates tasks and allocates them by role", async ({ page }) => {
