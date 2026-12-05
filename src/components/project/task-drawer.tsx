@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select"
 import { Separator } from "@/components/ui/separator"
@@ -307,13 +308,12 @@ function TaskDetail({ task, onClose, onDirtyChange }: { task: Task; onClose: () 
           <PrioritySelect task={task} size="default" draft={{ value: draft("priority"), onChange: edit }} />
           <Label htmlFor="td_due">Due ({viewerTz.split("/").pop()?.replace(/_/g, " ")})</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <Input
+            <DateTimePicker
               id="td_due"
-              type="datetime-local"
               className="w-auto"
               disabled={!editable}
               value={dueLocal}
-              onChange={(e) => edit({ dueLocal: e.target.value })}
+              onChange={(v) => edit({ dueLocal: v })}
             />
             <DueBadge task={task} />
           </div>

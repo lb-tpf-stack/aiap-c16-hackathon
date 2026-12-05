@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Progress } from "@/components/ui/progress"
@@ -193,7 +194,7 @@ function GoalDialog({ draft, onClose }: { draft: Draft | null; onClose: () => vo
             </div>
             <div className="grid gap-2">
               <Label htmlFor="g_due">Target date</Label>
-              <Input id="g_due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+              <DateTimePicker id="g_due" value={due} onChange={setDue} />
             </div>
           </div>
           <DialogFooter>
