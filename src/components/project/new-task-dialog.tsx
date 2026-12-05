@@ -8,6 +8,7 @@ import { useProject } from "@/components/project/project-context"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
@@ -125,7 +126,7 @@ export function NewTaskDialog({ open, onOpenChange, defaultMilestoneId }: { open
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="nt_due">Due ({viewerTz.replace(/_/g, " ")})</Label>
-                  <Input id="nt_due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+                  <DateTimePicker id="nt_due" value={due} onChange={setDue} />
                 </div>
               </div>
             </>

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -403,7 +404,7 @@ function AddNotesDialog({ open, onOpenChange, onCreated }: { open: boolean; onOp
             </div>
             <div className="grid gap-2">
               <Label htmlFor="nb_when">When ({viewerTz.replace(/_/g, " ")})</Label>
-              <Input id="nb_when" type="datetime-local" value={heldAt} onChange={(e) => setHeldAt(e.target.value)} />
+              <DateTimePicker id="nb_when" value={heldAt} onChange={setHeldAt} />
             </div>
           </div>
           <Tabs value={mode} onValueChange={(v) => setMode(v as "paste" | "file")}>
