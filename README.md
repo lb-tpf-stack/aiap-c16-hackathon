@@ -22,12 +22,13 @@ Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 
 | Feature | How Proddle does it |
 | --- | --- |
-| Organisations, projects, roles | An Organisation Owner signs up and creates projects; Project Managers can create projects too. Each project has a **Project Manager** (invites people, adds custom roles, allocates and reassigns work) and team roles: **AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development**. One role per person per project. The Organisation Owner sees every project, is added to each as **Viewer**, and alone can delete a project or the organisation. Team members see only their own projects, create tasks, move their own tasks to Done and can unassign themselves; only the Project Manager reassigns. One organisation per person; invites expire after 7 days. Details: [docs/roles-and-permissions.md](docs/roles-and-permissions.md). |
+| Organisations, projects, roles | Sign-up is by invitation only (see [Sign-up and sign-in](#sign-up-and-sign-in)). An Organisation Owner creates projects; Project Managers can create projects too. Each project has a **Project Manager** (invites people, adds custom roles, allocates and reassigns work) and team roles: **AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development**. One role per person per project. The Organisation Owner sees every project, is added to each as **Viewer**, and alone can delete a project or the organisation. Team members see only their own projects, create tasks, move their own tasks to Done and can unassign themselves; only the Project Manager reassigns. One organisation per person; invites expire after 7 days. Details: [docs/roles-and-permissions.md](docs/roles-and-permissions.md). |
 | 1. Clear ownership | Every task has one owner, a status (Backlog, To Do, In Progress, Blocked, In Review, Done), a priority, and audit fields (`created_by`, `updated_by`, `updated_at`). The database rejects an active task with no owner. Unassigned filter and owner avatars everywhere. |
 | 2. Time-zone aware dates | All timestamps are `timestamptz` (UTC). Each profile stores an IANA time zone, auto-detected at onboarding with manual override. Due dates show in the viewer's zone, with a tooltip and drawer line for the owner's local time. Overdue and due-within-48h badges. A "Team time" card shows everyone's local time. |
 | 3. Dependencies and blockers | Tasks declare `blocked_by` tasks (same project, cycles rejected). Blocked status needs a reason. The database refuses Done while upstream blockers are open, and the UI disables Done with an explanation. Blocked flags in lists, a Blocked Items view and a "Blocked / Needs attention" card. |
 | 4. Activity feed and @mentions | A slide-over task drawer shows a chronological activity log written by database triggers (status, owner, priority, due date, title, milestone and dependency changes) plus threaded comments. `@` autocompletes project members, stores structured mentions, creates in-app notifications (live badge and inbox via Realtime) and emails them when Resend is configured. |
 | NotesBuddy (meeting notes) | Paste a transcript or upload a `.txt` / `.vtt` file. Claude (Opus 5.5 by default) writes a summary, the decisions made and the actions, each with the role it needs. Every action becomes a To Do task straight away, allocated to the person named in the meeting, else the least-busy member with the needed role, else the Project Manager in Backlog tagged **Reallocate** (badge, filter, sidebar count; reassigning clears it). Long transcripts are split into parts. Assumes everyone consented to the recording. Details: [docs/notesbuddy.md](docs/notesbuddy.md). |
+| Profile and saving | The Profile page (`/settings`) has a Dashboard button, a colour theme choice that applies on Save and follows the person to any device (stored in their account and re-applied at sign-in), and a Change password section (current password, new password twice, at least 8 characters) that signs them out everywhere and returns them to the sign-in page. In the task drawer, field and blocker edits wait for **Save changes**, with Discard and an "unsaved changes" prompt on close; comments, Delete task and the task list's inline dropdowns still save at once. |
 | 5. Goal hierarchy | Objectives → Milestones → Tasks. Every task belongs to a milestone. Progress bars on milestones and objectives are calculated from task status and update live. Dedicated Objectives & Alignment view. |
 
 ## Project structure
@@ -61,6 +62,14 @@ tests/                               Playwright: database rules + browser end-to
 docs/                                roles and permissions, NotesBuddy, decision log
 .github/workflows/ci.yml             lint, build, local Supabase, full test suite
 ```
+
+## Sign-up and sign-in
+
+- On the sign-in page, the **Sign up** and **Magic link** tabs are greyed out and cannot be clicked. People sign in with email and password.
+- New accounts come only through **invite links**: an invite link still opens the sign-up form.
+- To let a new Organisation Owner sign up (or to reopen sign-up and magic links for everyone), set `NEXT_PUBLIC_OPEN_SIGNUP=true` in Vercel and redeploy. It is not set on the live site.
+- An invited person who opens the confirmation email in another browser sees "Your email is confirmed. Sign in to continue"; signing in takes them back to their invitation, not to "Create your organisation".
+- Submitting "Create organisation" a second time (for example from an old tab) goes to the existing organisation.
 
 ## Run it locally
 
@@ -101,11 +110,11 @@ Local auth emails (magic links) land in Mailpit at http://127.0.0.1:54324.
 
 ```bash
 npm run build && npm run lint
-npx playwright test --trace off    # resets the local DB, starts `npm start` if needed, runs 34 tests
+npx playwright test --trace off    # resets the local DB, starts `npm start` if needed, runs 41 tests
 ```
 
 `tests/db-rules.spec.ts` checks RLS and database rules through the Supabase API (tenant isolation, one organisation per person, owner required, blocked reason, Done guard, cycles, permissions, mentions).
-`tests/e2e-*.spec.ts` drive the real app in Chromium: owner sign-up → organisation → project → Project Manager invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Organisation Owner as Viewer; theme switch and input visibility in all four themes; NotesBuddy upload, automatic allocation by role, Reallocate and failure handling.
+`tests/e2e-*.spec.ts` drive the real app in Chromium: sign-in tabs disabled by default, invite-only sign-up and the confirm-in-another-browser path; owner sign-up → organisation → project → Project Manager invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Organisation Owner as Viewer; theme switch and input visibility in all four themes; NotesBuddy upload, automatic allocation by role, Reallocate and failure handling; profile theme and password change, and the task drawer's Save changes.
 
 NotesBuddy tests never call the real Anthropic API: Playwright starts `tests/fake-anthropic.mjs` on port 4010 and runs the app with `ANTHROPIC_BASE_URL=http://127.0.0.1:4010`. If you start the server yourself before running tests, start it the same way: `ANTHROPIC_BASE_URL=http://127.0.0.1:4010 ANTHROPIC_API_KEY=test-key npm start` (and `node tests/fake-anthropic.mjs`).
 
@@ -137,7 +146,7 @@ git push -u origin main
 
 1. Sign in at vercel.com with the loyolabatch.1991@gmail.com account (or GitHub `lb-tpf-stack`), then **Add New → Project → Import** `lb-tpf-stack/aiap-c16-hackathon`. Framework preset: Next.js (detected).
 2. Add environment variables (Production and Preview):
-   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `ANTHROPIC_API_KEY` (for NotesBuddy; from console.anthropic.com), optionally `NOTESBUDDY_MODEL=claude-haiku-5-5` for a cheaper model, and `NEXT_PUBLIC_SITE_URL=https://<your-app>.vercel.app`.
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `ANTHROPIC_API_KEY` (for NotesBuddy; from console.anthropic.com), optionally `NOTESBUDDY_MODEL=claude-haiku-5-5` for a cheaper model, and `NEXT_PUBLIC_SITE_URL=https://<your-app>.vercel.app`. Optional: `NEXT_PUBLIC_OPEN_SIGNUP=true` reopens public sign-up and magic links.
 3. Deploy. Then put the Vercel URL into Supabase Site URL / Redirect URLs (step 3 above).
 
 Or with the CLI:

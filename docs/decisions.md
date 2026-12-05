@@ -4,6 +4,8 @@ Decisions Ankur has made about Proddle, newest first. Times are UTC. "Built" say
 
 | Date and time | Decision | Built |
 | --- | --- | --- |
+| 4 Dec 2026, ~23:08 | Profile settings: change password (then sign out to the login page), colour theme choice, Dashboard and Save buttons. Task editor holds changes until Save is pressed. | Yes (PR #6, merged 5 Dec 01:19 UTC) |
+| 4 Dec 2026, ~22:53 | Sign-in page: grey out and disable Sign up and Magic link; new accounts only through invite links (`NEXT_PUBLIC_OPEN_SIGNUP=true` reopens them). Fix the loop that sent a new owner back to "Create your organisation". | Yes (PR #5, merged 5 Dec 01:17 UTC) |
 | 4 Dec 2026, 18:08 | NotesBuddy drops the approval step ("straight to the team"): actions become tasks straight away and are allocated automatically (named person, then least-busy member of the needed role, then Project Manager + Reallocate). | PR #4 |
 | 4 Dec 2026, 18:02 | Projects are created by the Project Owner, who is the Project Manager (the Organisation Owner can also create them). | PR #4 |
 | 4 Dec 2026, 18:02 | Team roles can unassign themselves from a task and progress their own task through to Done. Only the Project Manager can reassign tasks. | PR #4 |
