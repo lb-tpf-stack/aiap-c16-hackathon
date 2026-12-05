@@ -39,9 +39,9 @@ export function Overview() {
   }, [blocked, overdue, unassigned])
 
   const cards = [
-    { label: "Open tasks", value: open.length, note: `${mine.length} owned by you`, icon: <ListChecksIcon />, href: `${base}/tasks` },
-    { label: "Due in 48 hours", value: dueSoon.length, note: "Across every time zone", icon: <ClockIcon />, href: `${base}/tasks` },
-    { label: "Overdue", value: overdue.length, note: "Past due in UTC terms", icon: <AlertTriangleIcon />, href: `${base}/tasks` },
+    { label: "Open tasks", value: open.length, note: `${mine.length} owned by you`, icon: <ListChecksIcon />, href: `${base}/tasks?status=open` },
+    { label: "Due in 48 hours", value: dueSoon.length, note: "Across every time zone", icon: <ClockIcon />, href: `${base}/tasks?status=open&due=due_soon` },
+    { label: "Overdue", value: overdue.length, note: "Past due in UTC terms", icon: <AlertTriangleIcon />, href: `${base}/tasks?status=open&due=overdue` },
     { label: "Blocked", value: blocked.length, note: "Marked blocked or waiting", icon: <CircleAlertIcon />, href: `${base}/blocked` },
   ]
 
