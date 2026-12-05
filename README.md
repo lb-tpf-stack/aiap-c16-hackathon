@@ -7,12 +7,6 @@ Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 
 > **New roles (merged 4 Dec 2026, 21:59 UTC).** The role model (Organisation Owner, Project Manager, AI & Frontend Developer, Backend Developer, QA/Tester, Business Analyst, Research & Development) and NotesBuddy's automatic allocation by role are on `main` ([PR #4](https://github.com/lb-tpf-stack/aiap-c16-hackathon/pull/4)). The live database was updated with `supabase/scripts/roles-and-allocation-setup-hosted.sql` on 4 Dec 2026 (~22:00 UTC), so https://proddle.vercel.app uses them; see [Updating the live database](#updating-the-live-database).
 
-## In progress (not on `main` yet)
-
-- **Profile settings and task editor:** change password, colour theme, Dashboard and Save buttons on the profile; task changes held until Save. Being built.
-
-See [docs/decisions.md](docs/decisions.md) for status. This section is removed as each change merges.
-
 ## Documentation
 
 | Document | What it covers |
@@ -34,6 +28,7 @@ See [docs/decisions.md](docs/decisions.md) for status. This section is removed a
 | 3. Dependencies and blockers | Tasks declare `blocked_by` tasks (same project, cycles rejected). Blocked status needs a reason. The database refuses Done while upstream blockers are open, and the UI disables Done with an explanation. Blocked flags in lists, a Blocked Items view and a "Blocked / Needs attention" card. |
 | 4. Activity feed and @mentions | A slide-over task drawer shows a chronological activity log written by database triggers (status, owner, priority, due date, title, milestone and dependency changes) plus threaded comments. `@` autocompletes project members, stores structured mentions, creates in-app notifications (live badge and inbox via Realtime) and emails them when Resend is configured. |
 | NotesBuddy (meeting notes) | Paste a transcript or upload a `.txt` / `.vtt` file. Claude (Opus 5.5 by default) writes a summary, the decisions made and the actions, each with the role it needs. Every action becomes a To Do task straight away, allocated to the person named in the meeting, else the least-busy member with the needed role, else the Project Manager in Backlog tagged **Reallocate** (badge, filter, sidebar count; reassigning clears it). Long transcripts are split into parts. Assumes everyone consented to the recording. Details: [docs/notesbuddy.md](docs/notesbuddy.md). |
+| Profile and saving | The Profile page (`/settings`) has a Dashboard button, a colour theme choice that applies on Save and follows the person to any device (stored in their account and re-applied at sign-in), and a Change password section (current password, new password twice, at least 8 characters) that signs them out everywhere and returns them to the sign-in page. In the task drawer, field and blocker edits wait for **Save changes**, with Discard and an "unsaved changes" prompt on close; comments, Delete task and the task list's inline dropdowns still save at once. |
 | 5. Goal hierarchy | Objectives → Milestones → Tasks. Every task belongs to a milestone. Progress bars on milestones and objectives are calculated from task status and update live. Dedicated Objectives & Alignment view. |
 
 ## Project structure
@@ -115,11 +110,11 @@ Local auth emails (magic links) land in Mailpit at http://127.0.0.1:54324.
 
 ```bash
 npm run build && npm run lint
-npx playwright test --trace off    # resets the local DB, starts `npm start` if needed, runs 38 tests
+npx playwright test --trace off    # resets the local DB, starts `npm start` if needed, runs 41 tests
 ```
 
 `tests/db-rules.spec.ts` checks RLS and database rules through the Supabase API (tenant isolation, one organisation per person, owner required, blocked reason, Done guard, cycles, permissions, mentions).
-`tests/e2e-*.spec.ts` drive the real app in Chromium: sign-in tabs disabled by default, invite-only sign-up and the confirm-in-another-browser path; owner sign-up → organisation → project → Project Manager invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Organisation Owner as Viewer; theme switch and input visibility in all four themes; NotesBuddy upload, automatic allocation by role, Reallocate and failure handling.
+`tests/e2e-*.spec.ts` drive the real app in Chromium: sign-in tabs disabled by default, invite-only sign-up and the confirm-in-another-browser path; owner sign-up → organisation → project → Project Manager invite → custom role → employee invite → task creation; filters; blockers; drawer; @mentions and inbox; objective progress; per-viewer time zones; Organisation Owner as Viewer; theme switch and input visibility in all four themes; NotesBuddy upload, automatic allocation by role, Reallocate and failure handling; profile theme and password change, and the task drawer's Save changes.
 
 NotesBuddy tests never call the real Anthropic API: Playwright starts `tests/fake-anthropic.mjs` on port 4010 and runs the app with `ANTHROPIC_BASE_URL=http://127.0.0.1:4010`. If you start the server yourself before running tests, start it the same way: `ANTHROPIC_BASE_URL=http://127.0.0.1:4010 ANTHROPIC_API_KEY=test-key npm start` (and `node tests/fake-anthropic.mjs`).
 
