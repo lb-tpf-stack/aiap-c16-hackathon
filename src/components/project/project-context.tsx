@@ -41,7 +41,8 @@ interface Ctx extends ProjectData {
   isBlocked: (t: Task) => boolean
   milestoneOf: (t: Task) => Milestone | undefined
   objectiveOf: (t: Task) => Objective | undefined
-  updateTask: (id: string, patch: Partial<Task>) => Promise<boolean>
+  /** opts.openBlockers: the open blockers to check a move to Done against, when the caller has just changed them. */
+  updateTask: (id: string, patch: Partial<Task>, opts?: { openBlockers?: Task[] }) => Promise<boolean>
   createTask: (input: Partial<Task> & { title: string; milestone_id: string }) => Promise<Task | null>
   deleteTask: (id: string) => Promise<boolean>
   addDependency: (taskId: string, blockedBy: string) => Promise<boolean>
@@ -164,7 +165,7 @@ export function ProjectProvider({ data, children }: { data: ProjectData; childre
   const objectiveOf = useCallback((t: Task) => objMap.get(msMap.get(t.milestone_id)?.objective_id ?? ""), [msMap, objMap])
 
   const updateTask = useCallback(
-    async (id: string, patch: Partial<Task>) => {
+    async (id: string, patch: Partial<Task>, opts?: { openBlockers?: Task[] }) => {
       const before = tasksRef.current.find((t) => t.id === id)
       if (!before) return false
       // Unassigning an active task sends it back to the Backlog (the database does the same).
@@ -179,7 +180,7 @@ export function ProjectProvider({ data, children }: { data: ProjectData; childre
         return false
       }
       if (patch.status === "done" && before.status !== "done") {
-        const open = openBlockers(id)
+        const open = opts?.openBlockers ?? openBlockers(id)
         if (open.length) {
           toast.error(`Can't mark Done yet: ${open.length} upstream blocker(s) still open (${open.map((o) => `"${o.title}"`).join(", ")}).`)
           return false
