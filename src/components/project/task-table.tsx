@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { dueState } from "@/lib/time"
 import { STATUSES, type Task } from "@/lib/types"
 
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const
@@ -35,6 +36,8 @@ export function TaskTable({ preset, emptyText = "No tasks match these filters." 
   const [owner, setOwner] = useState(params.get("owner") ?? "all")
   const [status, setStatus] = useState(params.get("status") ?? "open")
   const [objective, setObjective] = useState("all")
+  // "due_soon" and "overdue" use the same dueState() check as the Overview cards, so the list matches their counts.
+  const [due, setDue] = useState(params.get("due") ?? "all")
   const [blocked, setBlocked] = useState(preset?.blockedOnly ? "blocked" : "all")
   const [creating, setCreating] = useState(false)
 
@@ -45,6 +48,7 @@ export function TaskTable({ preset, emptyText = "No tasks match these filters." 
       .filter((t) => (ownerFilter === "all" ? true : ownerFilter === "unassigned" ? !t.owner_id : ownerFilter === "reallocate" ? t.needs_reallocation : t.owner_id === ownerFilter))
       .filter((t) => (status === "all" ? true : status === "open" ? t.status !== "done" : t.status === status))
       .filter((t) => (objective === "all" ? true : objectiveOf(t)?.id === objective))
+      .filter((t) => (due === "all" ? true : dueState(t.due_at, t.status === "done") === due))
       .filter((t) => (blocked === "all" ? true : blocked === "blocked" ? isBlocked(t) : !isBlocked(t)))
       .filter((t) => !needle || t.title.toLowerCase().includes(needle))
       .sort((a, b) => {
@@ -54,7 +58,7 @@ export function TaskTable({ preset, emptyText = "No tasks match these filters." 
         if (pr) return pr
         return (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999")
       })
-  }, [tasks, preset?.ownerId, owner, status, objective, blocked, q, objectiveOf, isBlocked])
+  }, [tasks, preset?.ownerId, owner, status, objective, due, blocked, q, objectiveOf, isBlocked])
 
   function openTask(t: Task | null) {
     const sp = new URLSearchParams(params.toString())
@@ -101,6 +105,11 @@ export function TaskTable({ preset, emptyText = "No tasks match these filters." 
               {o.title}
             </NativeSelectOption>
           ))}
+        </NativeSelect>
+        <NativeSelect aria-label="Filter by due date" value={due} onChange={(e) => setDue(e.target.value)}>
+          <NativeSelectOption value="all">Any due date</NativeSelectOption>
+          <NativeSelectOption value="due_soon">Due in 48 hours</NativeSelectOption>
+          <NativeSelectOption value="overdue">Overdue</NativeSelectOption>
         </NativeSelect>
         {!preset?.blockedOnly && (
           <NativeSelect aria-label="Filter by blocked state" value={blocked} onChange={(e) => setBlocked(e.target.value)}>

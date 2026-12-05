@@ -156,3 +156,26 @@ test("input fields have a visible border in every theme", async ({ page }) => {
     expect(bg, `${label} background`).not.toBe("rgba(0, 0, 0, 0)")
   }
 })
+
+test("each dashboard View link lists exactly the tasks its card counts", async ({ page }) => {
+  await login(page, USERS.marcus.email)
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/)
+  const overview = page.url()
+  const cards: { label: string; url: RegExp }[] = [
+    { label: "Open tasks", url: /\/tasks\?status=open$/ },
+    { label: "Due in 48 hours", url: /\/tasks\?status=open&due=due_soon$/ },
+    { label: "Overdue", url: /\/tasks\?status=open&due=overdue$/ },
+    { label: "Blocked", url: /\/blocked$/ },
+  ]
+  for (const c of cards) {
+    await page.goto(overview)
+    const card = page.getByTestId(`stat-${c.label}`)
+    await expect(card.locator("[data-slot=card-title]")).not.toHaveText("–")
+    const count = Number(await card.locator("[data-slot=card-title]").innerText())
+    await card.getByRole("link", { name: "View" }).click()
+    await expect(page).toHaveURL(c.url)
+    if (count > 0) await expect(page.getByTestId("task-row").first()).toBeVisible()
+    else await expect(page.getByText(/Nothing is blocked|No tasks match/)).toBeVisible()
+    await expect(page.getByTestId("task-row")).toHaveCount(count)
+  }
+})
