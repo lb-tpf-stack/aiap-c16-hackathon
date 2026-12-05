@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 
 import { ThemeProvider } from "@/components/common/theme-provider"
 import { ThemeSwitch } from "@/components/common/theme-switch"
+import { ThemeSync } from "@/components/common/theme-sync"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TooltipProvider>
             {children}
             <ThemeSwitch />
+            <ThemeSync />
           </TooltipProvider>
           <Toaster richColors position="top-center" />
         </ThemeProvider>

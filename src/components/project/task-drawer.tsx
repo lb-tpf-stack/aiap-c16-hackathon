@@ -1,7 +1,7 @@
 "use client"
 
-import { CornerDownRightIcon, Link2OffIcon, Trash2Icon } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { CornerDownRightIcon, Link2OffIcon, Loader2Icon, Trash2Icon } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js"
@@ -12,6 +12,16 @@ import { OwnerSelect, PrioritySelect, StatusSelect } from "@/components/project/
 import { MentionComposer } from "@/components/project/mention-composer"
 import { friendlyError, useProject } from "@/components/project/project-context"
 import { UserAvatar } from "@/components/project/user-avatar"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,32 +33,98 @@ import { getSupabaseBrowser } from "@/lib/supabase/client"
 import { formatInZone, relativeFromNow, utcIsoToZonedLocal, zonedLocalToUtcIso } from "@/lib/time"
 import { priorityLabel, statusLabel, type Task, type TaskActivity, type TaskComment, type TaskPriority, type TaskStatus } from "@/lib/types"
 
+/** Task fields the drawer edits. Changes are held here until the person presses Save. */
+type Edits = Partial<Pick<Task, "title" | "description" | "status" | "blocked_reason" | "owner_id" | "priority" | "milestone_id" | "needs_reallocation">> & {
+  /** The due date as typed, in the viewer's time zone ("" clears it). */
+  dueLocal?: string
+}
+
+/** The fields of edits that differ from the saved task, ready for updateTask. */
+export function editsToPatch(task: Task, edits: Edits, viewerTz: string): Partial<Task> {
+  const patch: Partial<Task> = {}
+  const { dueLocal, ...fields } = edits
+  for (const [k, v] of Object.entries(fields) as [keyof typeof fields, unknown][]) {
+    const value = k === "title" ? String(v).trim() : k === "description" ? String(v ?? "") || null : v
+    const saved = k === "description" ? task.description || null : task[k]
+    if (value !== saved) (patch as Record<string, unknown>)[k] = value
+  }
+  if (dueLocal !== undefined) {
+    const due = dueLocal ? zonedLocalToUtcIso(dueLocal, viewerTz) : null
+    if (due !== task.due_at) patch.due_at = due
+  }
+  // The blocker reason only goes with a move to Blocked.
+  if (patch.blocked_reason !== undefined && (patch.status ?? task.status) !== "blocked") delete patch.blocked_reason
+  return patch
+}
+
 export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose: () => void }) {
   const { tasks } = useProject()
   const task = tasks.find((t) => t.id === taskId) ?? null
+  const dirtyRef = useRef(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const setDirty = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty
+  }, [])
+  const requestClose = () => {
+    if (dirtyRef.current) setConfirmDiscard(true)
+    else onClose()
+  }
   return (
-    <Sheet open={Boolean(taskId)} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-x-hidden overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl" data-testid="task-drawer">
-        {task ? (
-          <TaskDetail key={task.id} task={task} onClose={onClose} />
-        ) : (
-          <SheetHeader>
-            <SheetTitle>Task</SheetTitle>
-            <SheetDescription>{taskId ? "Loading, or this task is not in this project." : ""}</SheetDescription>
-          </SheetHeader>
-        )}
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={Boolean(taskId)} onOpenChange={(o) => !o && requestClose()}>
+        <SheetContent side="right" className="w-full gap-0 overflow-x-hidden overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl" data-testid="task-drawer">
+          {task ? (
+            <TaskDetail key={task.id} task={task} onClose={onClose} onDirtyChange={setDirty} />
+          ) : (
+            <SheetHeader>
+              <SheetTitle>Task</SheetTitle>
+              <SheetDescription>{taskId ? "Loading, or this task is not in this project." : ""}</SheetDescription>
+            </SheetHeader>
+          )}
+        </SheetContent>
+      </Sheet>
+      <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogDescription>You changed this task but did not save. Closing now throws those changes away.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmDiscard(false)
+                dirtyRef.current = false
+                onClose()
+              }}
+            >
+              Discard changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }
 
-function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
+function TaskDetail({ task, onClose, onDirtyChange }: { task: Task; onClose: () => void; onDirtyChange: (dirty: boolean) => void }) {
   const p = useProject()
   const { viewerTz, memberById, updateTask, canEditTask, can, me, tasks, deps, objectives, milestones, addDependency, removeDependency, deleteTask } = p
   const supabase = getSupabaseBrowser()
   const editable = canEditTask(task)
-  const [title, setTitle] = useState(task.title)
-  const [description, setDescription] = useState(task.description ?? "")
+  // Only the fields the person touched are held, so a teammate's live change to another field is not overwritten.
+  const [edits, setEdits] = useState<Edits>({})
+  const [addBlockers, setAddBlockers] = useState<string[]>([])
+  const [removeBlockers, setRemoveBlockers] = useState<string[]>([])
+  const [saving, setSaving] = useState(false)
+  const edit = (patch: Edits) => setEdits((prev) => ({ ...prev, ...patch }))
+  const draft = <K extends keyof Edits & keyof Task>(k: K): Task[K] => (edits[k] !== undefined ? (edits[k] as Task[K]) : task[k])
+  const title = draft("title")
+  const description = draft("description") ?? ""
+  const ownerId = draft("owner_id")
+  const needsReallocation = draft("needs_reallocation")
+  const dueLocal = edits.dueLocal ?? (task.due_at ? utcIsoToZonedLocal(task.due_at, viewerTz) : "")
   const [activity, setActivity] = useState<TaskActivity[]>([])
   const [comments, setComments] = useState<TaskComment[]>([])
   const [replyTo, setReplyTo] = useState<string | null>(null)
@@ -78,13 +154,51 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
     }
   }, [supabase, task.id, loadTimeline])
 
-  const blockers = deps.filter((d) => d.task_id === task.id).map((d) => tasks.find((t) => t.id === d.blocked_by_task_id)).filter(Boolean) as Task[]
+  const savedBlockerIds = deps.filter((d) => d.task_id === task.id).map((d) => d.blocked_by_task_id)
+  const blockerIds = [...savedBlockerIds.filter((id) => !removeBlockers.includes(id)), ...addBlockers.filter((id) => !savedBlockerIds.includes(id))]
+  const blockers = blockerIds.map((id) => tasks.find((t) => t.id === id)).filter(Boolean) as Task[]
+  const openBlockerList = blockers.filter((b) => b.status !== "done")
   const blocking = deps.filter((d) => d.blocked_by_task_id === task.id).map((d) => tasks.find((t) => t.id === d.task_id)).filter(Boolean) as Task[]
   const candidates = tasks.filter((t) => t.id !== task.id && !blockers.some((b) => b.id === t.id))
 
   const name = (id: string | null | undefined) => {
     const m = memberById(id)
     return m ? m.display_name || m.email : "Someone"
+  }
+
+  const patch = editsToPatch(task, edits, viewerTz)
+  const toRemove = removeBlockers.filter((id) => savedBlockerIds.includes(id))
+  const toAdd = addBlockers.filter((id) => !savedBlockerIds.includes(id))
+  const dirty = Object.keys(patch).length > 0 || toRemove.length > 0 || toAdd.length > 0
+  useEffect(() => {
+    onDirtyChange(dirty)
+  }, [dirty, onDirtyChange])
+
+  function discard() {
+    setEdits({})
+    setAddBlockers([])
+    setRemoveBlockers([])
+  }
+
+  async function save() {
+    if (edits.title !== undefined && !edits.title.trim()) {
+      toast.error("The task needs a title.")
+      return
+    }
+    setSaving(true)
+    // Blockers first, so a move to Done is checked against the blockers as saved.
+    for (const id of toRemove) {
+      if (!(await removeDependency(task.id, id))) return setSaving(false)
+    }
+    setRemoveBlockers([])
+    for (const id of toAdd) {
+      if (!(await addDependency(task.id, id))) return setSaving(false)
+    }
+    setAddBlockers([])
+    if (Object.keys(patch).length && !(await updateTask(task.id, patch, { openBlockers: openBlockerList }))) return setSaving(false)
+    setEdits({})
+    setSaving(false)
+    toast.success("Changes saved")
   }
 
   async function postComment(body: string, mentionIds: string[]) {
@@ -153,25 +267,24 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
           value={title}
           disabled={!editable}
           className="h-auto border-transparent px-1 text-lg font-semibold shadow-none focus-visible:border-input"
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={() => title.trim() && title !== task.title && void updateTask(task.id, { title: title.trim() })}
+          onChange={(e) => edit({ title: e.target.value })}
         />
       </SheetHeader>
 
       <div className="grid gap-4 p-4">
-        {task.status === "blocked" && (
+        {draft("status") === "blocked" && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" data-testid="blocked-reason">
             <p className="font-medium text-destructive">Blocked</p>
-            <p>{task.blocked_reason}</p>
+            <p>{draft("blocked_reason")}</p>
           </div>
         )}
 
-        {task.needs_reallocation && (
+        {needsReallocation && (
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="reallocate-banner">
             <ReallocateBadge />
             <p className="min-w-0 flex-1">NotesBuddy was not sure who should own this. The Project Manager should pick an owner.</p>
             {can("assign_tasks") && (
-              <Button size="sm" variant="outline" onClick={() => void updateTask(task.id, { needs_reallocation: false })}>
+              <Button size="sm" variant="outline" onClick={() => edit({ needs_reallocation: false })}>
                 Keep with me
               </Button>
             )}
@@ -180,18 +293,18 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
 
         <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
           <Label>Status</Label>
-          <StatusSelect task={task} size="default" />
+          <StatusSelect task={task} size="default" draft={{ value: draft("status"), onChange: edit }} openBlockerCount={openBlockerList.length} />
           <Label>Owner</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <OwnerSelect task={task} size="default" />
-            {task.owner_id === me.id && task.status !== "done" && (
-              <Button size="sm" variant="ghost" onClick={() => void updateTask(task.id, { owner_id: null })}>
+            <OwnerSelect task={task} size="default" draft={{ value: ownerId, onChange: edit }} />
+            {ownerId === me.id && task.owner_id === me.id && draft("status") !== "done" && (
+              <Button size="sm" variant="ghost" onClick={() => edit({ owner_id: null })}>
                 Unassign me
               </Button>
             )}
           </div>
           <Label>Priority</Label>
-          <PrioritySelect task={task} size="default" />
+          <PrioritySelect task={task} size="default" draft={{ value: draft("priority"), onChange: edit }} />
           <Label htmlFor="td_due">Due ({viewerTz.split("/").pop()?.replace(/_/g, " ")})</Label>
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -199,11 +312,8 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
               type="datetime-local"
               className="w-auto"
               disabled={!editable}
-              defaultValue={task.due_at ? utcIsoToZonedLocal(task.due_at, viewerTz) : ""}
-              onBlur={(e) => {
-                const v = e.target.value ? zonedLocalToUtcIso(e.target.value, viewerTz) : null
-                if (v !== task.due_at) void updateTask(task.id, { due_at: v })
-              }}
+              value={dueLocal}
+              onChange={(e) => edit({ dueLocal: e.target.value })}
             />
             <DueBadge task={task} />
           </div>
@@ -218,9 +328,9 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
           <Label htmlFor="td_ms">Milestone</Label>
           <NativeSelect
             id="td_ms"
-            value={task.milestone_id}
+            value={draft("milestone_id")}
             disabled={!editable}
-            onChange={(e) => void updateTask(task.id, { milestone_id: e.target.value })}
+            onChange={(e) => edit({ milestone_id: e.target.value })}
           >
             {objectives.map((o) => (
               <NativeSelectOptGroup key={o.id} label={o.title}>
@@ -243,8 +353,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
             value={description}
             disabled={!editable}
             placeholder="Context a teammate in another time zone needs to pick this up."
-            onChange={(e) => setDescription(e.target.value)}
-            onBlur={() => description !== (task.description ?? "") && void updateTask(task.id, { description: description || null })}
+            onChange={(e) => edit({ description: e.target.value })}
           />
         </div>
 
@@ -258,7 +367,15 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
                 <StatusBadge status={b.status} />
                 <span className={b.status === "done" ? "text-muted-foreground line-through" : ""}>{b.title}</span>
                 {can("manage_dependencies") && (
-                  <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label={`Remove blocker ${b.title}`} onClick={() => void removeDependency(task.id, b.id)}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="ml-auto"
+                    aria-label={`Remove blocker ${b.title}`}
+                    onClick={() =>
+                      addBlockers.includes(b.id) ? setAddBlockers((prev) => prev.filter((x) => x !== b.id)) : setRemoveBlockers((prev) => [...prev, b.id])
+                    }
+                  >
                     <Link2OffIcon />
                   </Button>
                 )}
@@ -269,7 +386,12 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
             <NativeSelect
               aria-label="Add a blocking task"
               value=""
-              onChange={(e) => e.target.value && void addDependency(task.id, e.target.value)}
+              onChange={(e) => {
+                const id = e.target.value
+                if (!id) return
+                if (removeBlockers.includes(id)) setRemoveBlockers((prev) => prev.filter((x) => x !== id))
+                else setAddBlockers((prev) => [...prev, id])
+              }}
               className="w-full"
             >
               <NativeSelectOption value="">+ Add a task that blocks this one</NativeSelectOption>
@@ -344,6 +466,21 @@ function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
           </>
         )}
       </div>
+
+      {(editable || can("manage_dependencies") || can("assign_tasks")) && (
+        <div className="sticky bottom-0 z-10 flex items-center gap-2 border-t bg-background/95 p-3 backdrop-blur" data-testid="task-save-bar">
+          <span className="mr-auto text-xs text-muted-foreground" aria-live="polite">
+            {dirty ? "You have unsaved changes." : "No unsaved changes."}
+          </span>
+          <Button variant="outline" disabled={!dirty || saving} onClick={discard}>
+            Discard
+          </Button>
+          <Button disabled={!dirty || saving} onClick={() => void save()}>
+            {saving && <Loader2Icon className="animate-spin" />}
+            Save changes
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
