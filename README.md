@@ -12,6 +12,7 @@ Live: https://proddle.vercel.app · Demo deadline: Saturday 5 Dec 2026.
 | Document | What it covers |
 | --- | --- |
 | [README.md](README.md) | What Proddle does today, how to run, test and deploy it |
+| [docs/user-manual.md](docs/user-manual.md) | User manual: every feature and use case, step by step, by role |
 | [docs/roles-and-permissions.md](docs/roles-and-permissions.md) | The seven roles, rules and permission matrix, and the old roles they replace |
 | [docs/notesbuddy.md](docs/notesbuddy.md) | NotesBuddy, automatic allocation by role and the "Reallocate" tag |
 | [docs/decisions.md](docs/decisions.md) | Log of product decisions and whether each is built |
